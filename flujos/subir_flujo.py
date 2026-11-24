@@ -220,7 +220,7 @@ def main() -> None:
     ap.add_argument("--flujo", help="archivo JSON del repo a subir")
     ap.add_argument("--crear", help="archivo JSON del repo: crea el flujo (nuevo) por Web API")
     ap.add_argument("--solucion", default="FirmadeDocumentos")
-    ap.add_argument("--exportar", action="store_true", help="baja el clientdata vivo de todos los FIRMA F0%")
+    ap.add_argument("--exportar", action="store_true", help="baja el clientdata vivo de todos los FIRMA F0%% a flujos/")
     ap.add_argument("--encender", metavar="NOMBRE", help="enciende el flujo con ese nombre (p. ej. 'FIRMA F01 · Registrar envío')")
     ap.add_argument("--apagar", metavar="NOMBRE", help="apaga el flujo con ese nombre")
     ap.add_argument("--ajeno", action="store_true", help="con --apagar/--encender: actúa sobre el flujo de OTRO propietario con ese nombre")

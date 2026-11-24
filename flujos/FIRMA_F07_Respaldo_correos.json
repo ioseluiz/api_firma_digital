@@ -1,0 +1,545 @@
+{
+  "nombre": "FIRMA F07 · Respaldo de correos",
+  "properties": {
+    "connectionReferences": {
+      "shared_sharepointonline": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "ini_firma_sp"
+        },
+        "api": {
+          "name": "shared_sharepointonline"
+        }
+      },
+      "shared_office365": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "ini_firma_o365"
+        },
+        "api": {
+          "name": "shared_office365"
+        }
+      }
+    },
+    "definition": {
+      "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+      "contentVersion": "1.0.0.0",
+      "parameters": {
+        "$connections": {
+          "defaultValue": {},
+          "type": "Object"
+        },
+        "$authentication": {
+          "defaultValue": {},
+          "type": "SecureObject"
+        },
+        "ini_FIRMA_SitioUrl (ini_FIRMA_SitioUrl)": {
+          "defaultValue": "SIN_CONFIGURAR",
+          "type": "String",
+          "metadata": {
+            "schemaName": "ini_FIRMA_SitioUrl"
+          }
+        },
+        "ini_FIRMA_BibliotecaId (ini_FIRMA_BibliotecaId)": {
+          "defaultValue": "SIN_CONFIGURAR",
+          "type": "String",
+          "metadata": {
+            "schemaName": "ini_FIRMA_BibliotecaId"
+          }
+        },
+        "ini_FIRMA_ModoPrueba (ini_FIRMA_ModoPrueba)": {
+          "defaultValue": "SIN_CONFIGURAR",
+          "type": "String",
+          "metadata": {
+            "schemaName": "ini_FIRMA_ModoPrueba"
+          }
+        },
+        "ini_FIRMA_CorreoSoporte (ini_FIRMA_CorreoSoporte)": {
+          "defaultValue": "SIN_CONFIGURAR",
+          "type": "String",
+          "metadata": {
+            "schemaName": "ini_FIRMA_CorreoSoporte"
+          }
+        },
+        "ini_FIRMA_ApiUrl (ini_FIRMA_ApiUrl)": {
+          "defaultValue": "SIN_CONFIGURAR",
+          "type": "String",
+          "metadata": {
+            "schemaName": "ini_FIRMA_ApiUrl"
+          }
+        },
+        "ini_FIRMA_ApiKey (ini_FIRMA_ApiKey)": {
+          "defaultValue": "SIN_CONFIGURAR",
+          "type": "String",
+          "metadata": {
+            "schemaName": "ini_FIRMA_ApiKey"
+          }
+        },
+        "ini_FIRMA_AppUrl (ini_FIRMA_AppUrl)": {
+          "defaultValue": "SIN_CONFIGURAR",
+          "type": "String",
+          "metadata": {
+            "schemaName": "ini_FIRMA_AppUrl"
+          }
+        }
+      },
+      "triggers": {
+        "Cada_hora": {
+          "type": "Recurrence",
+          "recurrence": {
+            "frequency": "Hour",
+            "interval": 1,
+            "timeZone": "SA Pacific Standard Time"
+          }
+        }
+      },
+      "actions": {
+        "Iniciar_adjuntos": {
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "Adjuntos",
+                "type": "array",
+                "value": []
+              }
+            ]
+          },
+          "runAfter": {}
+        },
+        "Iniciar_bytes": {
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "BytesTotal",
+                "type": "integer",
+                "value": 0
+              }
+            ]
+          },
+          "runAfter": {
+            "Iniciar_adjuntos": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Iniciar_filas": {
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "FilasCorreo",
+                "type": "string",
+                "value": ""
+              }
+            ]
+          },
+          "runAfter": {
+            "Iniciar_bytes": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Leer_roles": {
+          "type": "OpenApiConnection",
+          "inputs": {
+            "host": {
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline",
+              "connectionName": "shared_sharepointonline",
+              "operationId": "GetItems"
+            },
+            "parameters": {
+              "dataset": "@parameters('ini_FIRMA_SitioUrl (ini_FIRMA_SitioUrl)')",
+              "table": "41a2b1f3-f830-4b76-9d11-a7d466020d5a",
+              "$filter": "Activo eq 1",
+              "$orderby": "Title",
+              "$top": 50
+            },
+            "authentication": "@parameters('$authentication')"
+          },
+          "runAfter": {
+            "Iniciar_filas": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Filtrar_Gerente": {
+          "type": "Query",
+          "inputs": {
+            "from": "@body('Leer_roles')?['value']",
+            "where": "@equals(item()?['Title'],'Gerente')"
+          },
+          "runAfter": {
+            "Leer_roles": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Filtrar_Secretaria": {
+          "type": "Query",
+          "inputs": {
+            "from": "@body('Leer_roles')?['value']",
+            "where": "@equals(item()?['Title'],'Secretaria')"
+          },
+          "runAfter": {
+            "Leer_roles": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Pendientes": {
+          "type": "OpenApiConnection",
+          "inputs": {
+            "host": {
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline",
+              "connectionName": "shared_sharepointonline",
+              "operationId": "GetItems"
+            },
+            "parameters": {
+              "dataset": "@parameters('ini_FIRMA_SitioUrl (ini_FIRMA_SitioUrl)')",
+              "table": "767347d5-3d27-4b12-8360-f114d5c51002",
+              "$filter": "Estado eq 'Firmado' and Correo_Firmado_Pendiente eq 1 and Fecha_Firma lt @{addHours(utcNow(),-4)}",
+              "$orderby": "Fecha_Firma asc",
+              "$top": 50
+            },
+            "authentication": "@parameters('$authentication')"
+          },
+          "runAfter": {
+            "Filtrar_Gerente": [
+              "Succeeded"
+            ],
+            "Filtrar_Secretaria": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Cada_solicitud": {
+          "type": "Foreach",
+          "foreach": "@body('Pendientes')?['value']",
+          "actions": {
+            "Reclamar": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline",
+                  "connectionName": "shared_sharepointonline",
+                  "operationId": "PatchItem"
+                },
+                "parameters": {
+                  "dataset": "@parameters('ini_FIRMA_SitioUrl (ini_FIRMA_SitioUrl)')",
+                  "table": "767347d5-3d27-4b12-8360-f114d5c51002",
+                  "id": "@items('Cada_solicitud')?['ID']",
+                  "item/Title": "@{items('Cada_solicitud')?['Title']}",
+                  "item/Correo_Firmado_Pendiente": false,
+                  "item/Correo_Firmado_Enviado_Por": "@{concat('F07-', workflow()?['run']?['name'], '-', items('Cada_solicitud')?['ID'])}"
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {}
+            },
+            "Releer": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline",
+                  "connectionName": "shared_sharepointonline",
+                  "operationId": "GetItems"
+                },
+                "parameters": {
+                  "dataset": "@parameters('ini_FIRMA_SitioUrl (ini_FIRMA_SitioUrl)')",
+                  "table": "767347d5-3d27-4b12-8360-f114d5c51002",
+                  "$filter": "ID eq @{items('Cada_solicitud')?['ID']}",
+                  "$top": 1
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {
+                "Reclamar": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Gane_el_reclamo": {
+              "type": "If",
+              "expression": {
+                "equals": [
+                  "@coalesce(first(body('Releer'))?['Correo_Firmado_Enviado_Por'],'')",
+                  "@concat('F07-', workflow()?['run']?['name'], '-', items('Cada_solicitud')?['ID'])"
+                ]
+              },
+              "actions": {
+                "Reiniciar_adjuntos": {
+                  "type": "SetVariable",
+                  "inputs": {
+                    "name": "Adjuntos",
+                    "value": []
+                  },
+                  "runAfter": {}
+                },
+                "Reiniciar_bytes": {
+                  "type": "SetVariable",
+                  "inputs": {
+                    "name": "BytesTotal",
+                    "value": 0
+                  },
+                  "runAfter": {
+                    "Reiniciar_adjuntos": [
+                      "Succeeded"
+                    ]
+                  }
+                },
+                "Reiniciar_filas": {
+                  "type": "SetVariable",
+                  "inputs": {
+                    "name": "FilasCorreo",
+                    "value": ""
+                  },
+                  "runAfter": {
+                    "Reiniciar_bytes": [
+                      "Succeeded"
+                    ]
+                  }
+                },
+                "Firmados": {
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "host": {
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline",
+                      "connectionName": "shared_sharepointonline",
+                      "operationId": "GetItems"
+                    },
+                    "parameters": {
+                      "dataset": "@parameters('ini_FIRMA_SitioUrl (ini_FIRMA_SitioUrl)')",
+                      "table": "21902b20-1db8-4d91-b493-01372bfd4ee8",
+                      "$filter": "Solicitud_ID_Num eq @{items('Cada_solicitud')?['ID']} and Estado_Doc eq 'Firmado'",
+                      "$orderby": "Orden asc",
+                      "$top": 50
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  },
+                  "runAfter": {
+                    "Reiniciar_filas": [
+                      "Succeeded"
+                    ]
+                  }
+                },
+                "Cada_firmado": {
+                  "type": "Foreach",
+                  "foreach": "@body('Firmados')?['value']",
+                  "actions": {
+                    "Ruta_firmado": {
+                      "type": "Compose",
+                      "inputs": "@replace(coalesce(items('Cada_firmado')?['Url_Firmado'],''), parameters('ini_FIRMA_SitioUrl (ini_FIRMA_SitioUrl)'), '')",
+                      "runAfter": {}
+                    },
+                    "Obtener_firmado": {
+                      "type": "OpenApiConnection",
+                      "inputs": {
+                        "host": {
+                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline",
+                          "connectionName": "shared_sharepointonline",
+                          "operationId": "GetFileContentByPath"
+                        },
+                        "parameters": {
+                          "dataset": "@parameters('ini_FIRMA_SitioUrl (ini_FIRMA_SitioUrl)')",
+                          "path": "@outputs('Ruta_firmado')",
+                          "inferContentType": true
+                        },
+                        "authentication": "@parameters('$authentication')"
+                      },
+                      "runAfter": {
+                        "Ruta_firmado": [
+                          "Succeeded"
+                        ]
+                      }
+                    },
+                    "Sumar_bytes": {
+                      "type": "IncrementVariable",
+                      "inputs": {
+                        "name": "BytesTotal",
+                        "value": "@int(coalesce(items('Cada_firmado')?['Bytes_Firmado'],0))"
+                      },
+                      "runAfter": {
+                        "Obtener_firmado": [
+                          "Succeeded"
+                        ]
+                      }
+                    },
+                    "Agregar_adjunto": {
+                      "type": "AppendToArrayVariable",
+                      "inputs": {
+                        "name": "Adjuntos",
+                        "value": {
+                          "Name": "@{coalesce(items('Cada_firmado')?['Title'],'documento.pdf')}",
+                          "ContentBytes": "@body('Obtener_firmado')?['$content']"
+                        }
+                      },
+                      "runAfter": {
+                        "Sumar_bytes": [
+                          "Succeeded"
+                        ]
+                      }
+                    },
+                    "Agregar_fila": {
+                      "type": "AppendToStringVariable",
+                      "inputs": {
+                        "name": "FilasCorreo",
+                        "value": "@{concat('<tr><td style=\"padding:6px 8px\">', coalesce(items('Cada_firmado')?['Title'],''), '</td><td style=\"padding:6px 8px\">', coalesce(items('Cada_firmado')?['Codigo_Verificacion'],'—'), '</td><td style=\"padding:6px 8px\"><a href=\"', coalesce(items('Cada_firmado')?['Url_Visor'],''), '\">Descargar PDF</a></td></tr>')}"
+                      },
+                      "runAfter": {
+                        "Agregar_adjunto": [
+                          "Succeeded"
+                        ]
+                      }
+                    }
+                  },
+                  "runtimeConfiguration": {
+                    "concurrency": {
+                      "repetitions": 1
+                    }
+                  },
+                  "runAfter": {
+                    "Firmados": [
+                      "Succeeded"
+                    ]
+                  }
+                },
+                "Enviar_correo": {
+                  "type": "If",
+                  "expression": {
+                    "greater": [
+                      "@variables('BytesTotal')",
+                      18874368
+                    ]
+                  },
+                  "actions": {
+                    "Correo_enlaces": {
+                      "type": "OpenApiConnection",
+                      "inputs": {
+                        "host": {
+                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365",
+                          "connectionName": "shared_office365",
+                          "operationId": "SendEmailV2"
+                        },
+                        "parameters": {
+                          "emailMessage/To": "@{if(equals(parameters('ini_FIRMA_ModoPrueba (ini_FIRMA_ModoPrueba)'),'SI'), parameters('ini_FIRMA_CorreoSoporte (ini_FIRMA_CorreoSoporte)'), coalesce(items('Cada_solicitud')?['Solicitante'], parameters('ini_FIRMA_CorreoSoporte (ini_FIRMA_CorreoSoporte)')))}",
+                          "emailMessage/Subject": "@{if(equals(parameters('ini_FIRMA_ModoPrueba (ini_FIRMA_ModoPrueba)'),'SI'),'[PRUEBA] ','')}Documento firmado: @{items('Cada_solicitud')?['Title']}",
+                          "emailMessage/Body": "<div style=\"font-family:Segoe UI,Arial,sans-serif;font-size:14px;color:#1f2937;max-width:640px\">\n<div style=\"background:#00539B;color:#fff;padding:14px 18px;font-size:16px;font-weight:600\">Documento firmado</div>\n<div style=\"padding:16px 18px;border:1px solid #d6dde6;border-top:0\">\n<p style=\"margin:0 0 12px\">La solicitud <b>@{coalesce(items('Cada_solicitud')?['Codigo'],items('Cada_solicitud')?['Title'])}</b> quedó firmada. Los documentos firmados pesan demasiado para adjuntarlos; use los enlaces de descarga de la tabla.</p>\n<table style=\"border-collapse:collapse;width:100%\">\n<tr><th style=\"padding:6px 8px;background:#e8eef5;text-align:left\">Documento</th><th style=\"padding:6px 8px;background:#e8eef5;text-align:left\">Verificación</th><th style=\"padding:6px 8px;background:#e8eef5;text-align:left\">Descargar</th></tr>\n@{variables('FilasCorreo')}\n</table>\n<p style=\"margin:12px 0 0;color:#6b7280;font-size:12px\">Enviado en nombre del gerente por el sistema (respaldo automático).</p>\n<p style=\"margin:16px 0 0;color:#6b7280;font-size:12px\">Firma de Documentos · INI. Correo automático, no responder.</p>\n</div></div>",
+                          "emailMessage/Importance": "Normal",
+                          "emailMessage/Cc": "@{if(equals(parameters('ini_FIRMA_ModoPrueba (ini_FIRMA_ModoPrueba)'),'SI'), '', coalesce(first(body('Filtrar_Secretaria'))?['Email'], ''))}"
+                        },
+                        "authentication": "@parameters('$authentication')"
+                      },
+                      "runAfter": {}
+                    }
+                  },
+                  "else": {
+                    "actions": {
+                      "Correo_adjuntos": {
+                        "type": "OpenApiConnection",
+                        "inputs": {
+                          "host": {
+                            "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365",
+                            "connectionName": "shared_office365",
+                            "operationId": "SendEmailV2"
+                          },
+                          "parameters": {
+                            "emailMessage/To": "@{if(equals(parameters('ini_FIRMA_ModoPrueba (ini_FIRMA_ModoPrueba)'),'SI'), parameters('ini_FIRMA_CorreoSoporte (ini_FIRMA_CorreoSoporte)'), coalesce(items('Cada_solicitud')?['Solicitante'], parameters('ini_FIRMA_CorreoSoporte (ini_FIRMA_CorreoSoporte)')))}",
+                            "emailMessage/Subject": "@{if(equals(parameters('ini_FIRMA_ModoPrueba (ini_FIRMA_ModoPrueba)'),'SI'),'[PRUEBA] ','')}Documento firmado: @{items('Cada_solicitud')?['Title']}",
+                            "emailMessage/Body": "<div style=\"font-family:Segoe UI,Arial,sans-serif;font-size:14px;color:#1f2937;max-width:640px\">\n<div style=\"background:#00539B;color:#fff;padding:14px 18px;font-size:16px;font-weight:600\">Documento firmado</div>\n<div style=\"padding:16px 18px;border:1px solid #d6dde6;border-top:0\">\n<p style=\"margin:0 0 12px\">La solicitud <b>@{coalesce(items('Cada_solicitud')?['Codigo'],items('Cada_solicitud')?['Title'])}</b> quedó firmada. Se adjuntan los documentos firmados.</p>\n<table style=\"border-collapse:collapse;width:100%\">\n<tr><th style=\"padding:6px 8px;background:#e8eef5;text-align:left\">Documento</th><th style=\"padding:6px 8px;background:#e8eef5;text-align:left\">Verificación</th><th style=\"padding:6px 8px;background:#e8eef5;text-align:left\">Descargar</th></tr>\n@{variables('FilasCorreo')}\n</table>\n<p style=\"margin:12px 0 0;color:#6b7280;font-size:12px\">Enviado en nombre del gerente por el sistema (respaldo automático).</p>\n<p style=\"margin:16px 0 0;color:#6b7280;font-size:12px\">Firma de Documentos · INI. Correo automático, no responder.</p>\n</div></div>",
+                            "emailMessage/Importance": "Normal",
+                            "emailMessage/Cc": "@{if(equals(parameters('ini_FIRMA_ModoPrueba (ini_FIRMA_ModoPrueba)'),'SI'), '', coalesce(first(body('Filtrar_Secretaria'))?['Email'], ''))}",
+                            "emailMessage/Attachments": "@variables('Adjuntos')"
+                          },
+                          "authentication": "@parameters('$authentication')"
+                        },
+                        "runAfter": {}
+                      }
+                    }
+                  },
+                  "runAfter": {
+                    "Cada_firmado": [
+                      "Succeeded"
+                    ]
+                  }
+                },
+                "Marcar_enviado": {
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "host": {
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline",
+                      "connectionName": "shared_sharepointonline",
+                      "operationId": "PatchItem"
+                    },
+                    "parameters": {
+                      "dataset": "@parameters('ini_FIRMA_SitioUrl (ini_FIRMA_SitioUrl)')",
+                      "table": "767347d5-3d27-4b12-8360-f114d5c51002",
+                      "id": "@items('Cada_solicitud')?['ID']",
+                      "item/Title": "@{items('Cada_solicitud')?['Title']}",
+                      "item/Correo_Firmado_Enviado_Por": "@{concat('respaldo automático (F07) — ', coalesce(first(body('Filtrar_Gerente'))?['Email'],''))}",
+                      "item/Correo_Firmado_Fecha": "@utcNow()"
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  },
+                  "runAfter": {
+                    "Enviar_correo": [
+                      "Succeeded"
+                    ]
+                  }
+                },
+                "Bitacora_respaldo": {
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "host": {
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline",
+                      "connectionName": "shared_sharepointonline",
+                      "operationId": "PostItem"
+                    },
+                    "parameters": {
+                      "dataset": "@parameters('ini_FIRMA_SitioUrl (ini_FIRMA_SitioUrl)')",
+                      "table": "05d9b67a-a005-4826-ad13-67a622f834aa",
+                      "item/Title": "Correo de firmado (respaldo)",
+                      "item/Solicitud_ID_Num": "@items('Cada_solicitud')?['ID']",
+                      "item/Codigo": "@{items('Cada_solicitud')?['Codigo']}",
+                      "item/Evento": "Correo de firmado (respaldo)",
+                      "item/Actor_Email": "@{coalesce(first(body('Filtrar_Gerente'))?['Email'],'sistema')}",
+                      "item/Detalle": "@{concat('Respaldo a las 4 h. Documentos adjuntos: ', string(length(variables('Adjuntos'))), ' · bytes: ', string(variables('BytesTotal')))}",
+                      "item/Fecha": "@utcNow()"
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  },
+                  "runAfter": {
+                    "Marcar_enviado": [
+                      "Succeeded"
+                    ]
+                  }
+                }
+              },
+              "else": {
+                "actions": {}
+              },
+              "runAfter": {
+                "Releer": [
+                  "Succeeded"
+                ]
+              }
+            }
+          },
+          "runtimeConfiguration": {
+            "concurrency": {
+              "repetitions": 1
+            }
+          },
+          "runAfter": {
+            "Pendientes": [
+              "Succeeded"
+            ]
+          }
+        }
+      }
+    },
+    "templateName": ""
+  },
+  "schemaVersion": "1.0.0.0"
+}

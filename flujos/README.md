@@ -6,12 +6,15 @@ inicial de un flujo nuevo; si alguien lo hace, `subir_flujo.py` lo muestra en el
 
 | Archivo | Qué es |
 |---|---|
-| `FIRMA_F01_Registrar_envio.json` | Línea base de cpitti + el ajuste del visor (`ajustar_f01.py`) |
-| `FIRMA_F02_Aprobar_y_firmar.json` | Generado por `generar_f02.py`: llama al API (`/firmar`) y guarda `Firmado.pdf`. En `posicion` manda `pagina` (`Pagina_Firma`) y, si el gerente marcó un punto en la app, `x_pct`/`y_pct`/`lienzo` (`Firma_X_pct`, `Firma_Y_pct`, `Firma_Lienzo`). Al terminar publica el PDF firmado en el visor (`Publicar_visor_firmado`) en vez de borrarlo. La imagen de firma sale del adjunto PNG/JPG de la fila del firmante en `FIRMA_Roles` (`GetItemAttachments` + `GetAttachmentContent` → `firmante.imagen_base64`); sin adjunto, `Imagen_Firma_Id` |
-| `FIRMA_F03_Rechazar.json`, `FIRMA_F04_Cancelar.json`, `FIRMA_F05_Recordatorios.json` | Línea base exportada el 2026-11-23 (sin cambios) |
+| `FIRMA_F01_Registrar_envio.json` | Generado por `generar_f01.py`: transforma la base y, desde 2026-11-24, crea **una fila de `FIRMA_Solicitud_Documentos` por documento** a firmar (su propio visor, código `<codigo>-NN`, página). Para `Origen = App` cuenta todo PDF que no empiece por `ANEXO_`; para `Origen = SharePoint`, la regla `MEMO_`/`ANEXO_`. Avisa al gerente con `ReplyTo` del correo de quien registró |
+| `FIRMA_F02_Aprobar_y_firmar.json` | Generado por `generar_f02.py`: llama al API (`/firmar`) y guarda `Firmado.pdf`. Desde 2026-11-24 **firma documento a documento** (las filas de `FIRMA_Solicitud_Documentos` en Pendiente o Error, cada una en su propio Scope con Catch); la solicitud pasa a Firmado solo si todos quedaron firmados, y el reintento firma solo los que fallaron. En `posicion` manda `pagina` y, si el gerente marcó un punto, `x_pct`/`y_pct`/`lienzo`, **por documento**. Al terminar publica cada PDF firmado en su visor y marca `Correo_Firmado_Pendiente`; el correo al solicitante ya **no** lo manda F02 (lo envía la app desde el buzón del gerente, con respaldo F07). La imagen de firma sale del adjunto PNG/JPG de la fila del firmante en `FIRMA_Roles`; sin adjunto, `Imagen_Firma_Id` |
+| `FIRMA_F03_Rechazar.json` | Línea base + `ajustar_f03.py`: envuelve `Correo_solicitante` en la condición `Avisar_solicitante`, que lo **omite cuando `Correo_Rechazo_Enviado = Sí`** (la app ya mandó el rechazo desde el buzón del gerente). Así no se duplica |
+| `FIRMA_F04_Cancelar.json`, `FIRMA_F05_Recordatorios.json` | Línea base exportada el 2026-11-23 (sin cambios) |
+| `FIRMA_F07_Respaldo_correos.json` | Generado por `generar_f07.py`: recurrencia **cada hora**. Toma las solicitudes en `Estado = Firmado` con `Correo_Firmado_Pendiente = Sí` y `Fecha_Firma` de hace más de 4 h; **reclama** la fila (pone pendiente = No + un token de ejecución, relee y solo envía si el token quedó puesto), y envía el correo de firmado al solicitante (Cc secretaria) con los **PDF adjuntos** (los baja con la conexión del flujo); si el total supera 18 MB, solo enlaces |
 | `dataverse.py` | Web API de Dataverse con el token de `az` (sin SDK) |
+| `comun.py` | Helpers compartidos (acciones, correos HTML, constantes de lista) que usan `generar_f01/f02/f07.py` |
 | `validar_parametros.py` | Valida acciones contra el swagger real del conector (`pac connectivity`) y la coherencia interna |
-| `subir_flujo.py` | Respaldo + diff + comprobaciones + PATCH de `clientdata`; `--crear` para un flujo nuevo |
+| `subir_flujo.py` | Respaldo + diff + comprobaciones + PATCH de `clientdata`; `--crear` para un flujo nuevo, `--exportar` para bajar el clientdata vivo (el `%` del `--help` ya va escapado como `%%` para Python 3.14) |
 | `variables_entorno.py` | Lista, define y fija valores de las variables `ini_FIRMA_*` |
 | `fetch/*.xml` | Consultas para `pac org fetch --xmlFile` (flujos, referencias de conexión, variables, ejecuciones) |
 | `swagger/`, `respaldo/` | Caché del swagger y respaldos del clientdata vivo (gitignored) |
@@ -33,6 +36,16 @@ pac org fetch --xmlFile flujos/fetch/workflows.xml               # cinco flujos 
 Un flujo **nuevo** se crea con `subir_flujo.py --crear <json> --solucion FirmadeDocumentos --si`: lo
 inserta por Web API (category 5) dentro de la solución, en borrador y con las referencias de conexión
 que nombra el JSON. F02 se creó así el 2026-11-23 (`51b850f0-6ae7-f111-84e9-000d3a9cf3ce`).
+
+El respaldo de correos (F07) es un flujo nuevo del 2026-11-24:
+
+```
+python flujos/ajustar_f03.py                                     # aplica (idempotente) la condición Avisar_solicitante a F03
+python flujos/generar_f07.py                                     # escribe FIRMA_F07_Respaldo_correos.json
+python flujos/validar_parametros.py flujos/FIRMA_F07_Respaldo_correos.json
+python flujos/subir_flujo.py --flujo flujos/FIRMA_F03_Rechazar.json --si --activar
+python flujos/subir_flujo.py --crear flujos/FIRMA_F07_Respaldo_correos.json --solucion FirmadeDocumentos --si --activar
+```
 
 ## Reglas que cuestan horas si se olvidan
 
