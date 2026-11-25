@@ -172,7 +172,8 @@ def construir() -> dict:
             "$filter": "ID eq @{items('Cada_solicitud')?['ID']}", "$top": 1},
             ok("Reclamar")),
         "Gane_el_reclamo": condicion(
-            {"equals": ["@coalesce(first(body('Releer'))?['Correo_Firmado_Enviado_Por'],'')",
+            # GetItems devuelve {value:[...]}: sin ?['value'] «first» recibe un objeto y el flujo falla.
+            {"equals": ["@coalesce(first(body('Releer')?['value'])?['Correo_Firmado_Enviado_Por'],'')",
                         "@" + TOKEN_EXPR]},
             gane_then, None, ok("Releer")),
     }
@@ -188,7 +189,9 @@ def construir() -> dict:
         "Filtrar_Secretaria": query("@body('Leer_roles')?['value']", "@equals(item()?['Title'],'Secretaria')", ok("Leer_roles")),
         "Pendientes": sp("GetItems", {
             "dataset": SITIO, "table": LISTA_SOLICITUDES,
-            "$filter": "Estado eq 'Firmado' and Correo_Firmado_Pendiente eq 1 and Fecha_Firma lt @{addHours(utcNow(),-4)}",
+            # La fecha va entre comillas simples y sin fracción de segundo: sin comillas SharePoint devuelve
+            # BadRequest «Creating query failed» (comprobado 2026-11-25).
+            "$filter": "Estado eq 'Firmado' and Correo_Firmado_Pendiente eq 1 and Fecha_Firma lt '@{formatDateTime(addHours(utcNow(),-4),'yyyy-MM-ddTHH:mm:ssZ')}'",
             "$orderby": "Fecha_Firma asc", "$top": 50},
             ok("Filtrar_Gerente", "Filtrar_Secretaria")),
         "Cada_solicitud": foreach("@body('Pendientes')?['value']", cada_solicitud, ok("Pendientes")),

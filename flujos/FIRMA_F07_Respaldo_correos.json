@@ -199,7 +199,7 @@
             "parameters": {
               "dataset": "@parameters('ini_FIRMA_SitioUrl (ini_FIRMA_SitioUrl)')",
               "table": "767347d5-3d27-4b12-8360-f114d5c51002",
-              "$filter": "Estado eq 'Firmado' and Correo_Firmado_Pendiente eq 1 and Fecha_Firma lt @{addHours(utcNow(),-4)}",
+              "$filter": "Estado eq 'Firmado' and Correo_Firmado_Pendiente eq 1 and Fecha_Firma lt '@{formatDateTime(addHours(utcNow(),-4),'yyyy-MM-ddTHH:mm:ssZ')}'",
               "$orderby": "Fecha_Firma asc",
               "$top": 50
             },
@@ -264,7 +264,7 @@
               "type": "If",
               "expression": {
                 "equals": [
-                  "@coalesce(first(body('Releer'))?['Correo_Firmado_Enviado_Por'],'')",
+                  "@coalesce(first(body('Releer')?['value'])?['Correo_Firmado_Enviado_Por'],'')",
                   "@concat('F07-', workflow()?['run']?['name'], '-', items('Cada_solicitud')?['ID'])"
                 ]
               },
