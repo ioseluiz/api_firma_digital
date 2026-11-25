@@ -64,7 +64,8 @@ def construir() -> dict:
             "pagina": f"@int(coalesce({DOC}?['Pagina_Firma'], triggerOutputs()?['body/Pagina_Firma'], 0))",
             "x_mm": "@float(coalesce(first(body('Param_X'))?['Valor'], '120'))",
             "y_mm": "@float(coalesce(first(body('Param_Y'))?['Valor'], '40'))",
-            "ancho_mm": "@float(coalesce(first(body('Param_Ancho'))?['Valor'], '50'))",
+            # Ancho de la firma: el elegido para ESTE documento en la app → el preferido del firmante (FIRMA_Roles) → parámetro global → 50.
+            "ancho_mm": f"@float(coalesce({DOC}?['Firma_Ancho_mm'], outputs('Firmante')?['Ancho_Firma_mm'], first(body('Param_Ancho'))?['Valor'], '50'))",
             "ancla_texto": "@coalesce(first(body('Param_Ancla'))?['Valor'], '')",
             "ancla_alineacion": "centro",
             "si_no_hay_ancla": "posicion_fija",

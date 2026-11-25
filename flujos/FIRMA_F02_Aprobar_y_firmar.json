@@ -552,7 +552,7 @@
                             "pagina": "@int(coalesce(items('Cada_documento')?['Pagina_Firma'], triggerOutputs()?['body/Pagina_Firma'], 0))",
                             "x_mm": "@float(coalesce(first(body('Param_X'))?['Valor'], '120'))",
                             "y_mm": "@float(coalesce(first(body('Param_Y'))?['Valor'], '40'))",
-                            "ancho_mm": "@float(coalesce(first(body('Param_Ancho'))?['Valor'], '50'))",
+                            "ancho_mm": "@float(coalesce(items('Cada_documento')?['Firma_Ancho_mm'], outputs('Firmante')?['Ancho_Firma_mm'], first(body('Param_Ancho'))?['Valor'], '50'))",
                             "ancla_texto": "@coalesce(first(body('Param_Ancla'))?['Valor'], '')",
                             "ancla_alineacion": "centro",
                             "si_no_hay_ancla": "posicion_fija",
