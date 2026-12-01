@@ -158,6 +158,7 @@ Petición completa:
 | `posicion.ancla_texto` | Si se indica y aparece en la página, la firma se apoya sobre la **última** aparición. |
 | `posicion.ancla_alineacion` | `centro` (por defecto): centrada sobre el rótulo, para bloques «línea y debajo el cargo». `izquierda`: alineada al borde izquierdo del rótulo, para «Firma: ______». |
 | `posicion.si_no_hay_ancla` | `posicion_fija` (por defecto: usa `x_mm`/`y_mm` y responde `ancla_encontrada: false`) o `error` (responde 422). |
+| `textos[]` | **Desde 0.6.0.** Hasta 5 textos cortos estampados en el punto que marcó el gerente (hoy la app manda uno: la fecha, `dd/mm/yyyy`). Cada uno: `texto` (1–120), `pagina` (`0` = última), `x_pct`/`y_pct` (**centro** del texto, % desde la izquierda / desde arriba), `lienzo` (como `posicion.lienzo`), `tamano_pt` (6–24, por defecto 10). Helvetica negra, centrado en el punto, ajustado dentro de la página. Vacío = nada. La respuesta trae `textos_mm` (página, x, y, ancho, alto en mm, uno por texto). |
 | `sello.texto` | **Por defecto `false`: solo la imagen.** Con `true` imprime bajo la firma «Firmado electrónicamente por {nombre}, {cargo} · {fecha} · {codigo} · Verif. {verif}», buscando una franja sin texto. `sello.codigo_verificacion` controla si va el código. |
 
 Si la firma se saliera de la página, se desplaza hacia adentro con 5 mm de margen (no se encoge).
@@ -270,7 +271,9 @@ Responde `503` si la imagen por defecto no es accesible. Es lo que vigila el mon
    `Firmado electrónicamente por {nombre}{cargo} · {fecha} · {codigo} · Verif. {verif}`
    (plantilla configurable con `FIRMA_TEXTO_SELLO`), en una franja libre de texto: baja por debajo
    de lo que estorbe; si no hay sitio, encima; si tampoco, a la derecha.
-5. Escribe el código en los metadatos (`Keywords`) y guarda con compresión.
+5. Escribe cada elemento de `textos[]` (p. ej. la fecha) centrado en su punto y en su página, después de
+   la firma y del sello, con la misma geometría del clic (`lienzo` → % de página).
+6. Escribe el código en los metadatos (`Keywords`) y guarda con compresión.
 
 Tiempo típico: menos de 1 s para 50 páginas. La imagen se cachea en memoria 10 minutos.
 

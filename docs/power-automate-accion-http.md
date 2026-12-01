@@ -74,9 +74,14 @@ Cuerpo con posición por ancla (la firma se centra sobre el texto indicado, en l
     "ancla_alineacion": "centro",
     "x_mm": 120, "y_mm": 40, "ancho_mm": 40,
     "si_no_hay_ancla": "posicion_fija"
-  }
+  },
+  "textos": [ { "texto": "01/12/2026", "pagina": 2, "x_pct": 40.5, "y_pct": 88.2, "lienzo": "880x600", "tamano_pt": 10 } ]
 }
 ```
+
+`textos` (API 0.6.0) es opcional: F02 lo arma por documento (`Textos_doc`) a partir de `Fecha_Texto`,
+`Fecha_Pagina`, `Fecha_X_pct`, `Fecha_Y_pct` y `Fecha_Lienzo` de `FIRMA_Solicitud_Documentos`; sin
+`Fecha_Texto` manda `[]`.
 
 Notas:
 
