@@ -18,6 +18,7 @@
       '<Field Type="Number" DisplayName="Fecha X (% desde la izquierda)" Name="Fecha_X_pct" StaticName="Fecha_X_pct" />',
       '<Field Type="Number" DisplayName="Fecha Y (% desde arriba)" Name="Fecha_Y_pct" StaticName="Fecha_Y_pct" />',
       '<Field Type="Text" DisplayName="Lienzo de la fecha" Name="Fecha_Lienzo" StaticName="Fecha_Lienzo" MaxLength="20" />',
+      '<Field Type="Number" DisplayName="Tamaño de la fecha (pt)" Name="Fecha_Tamano_pt" StaticName="Fecha_Tamano_pt" Decimals="0" />',
     ],
   };
   const N = { Accept: 'application/json;odata=nometadata' };

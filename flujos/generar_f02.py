@@ -81,7 +81,7 @@ def construir() -> dict:
             f"addProperty(addProperty(addProperty(addProperty(addProperty(addProperty(json('{{}}'), "
             f"'texto', {DOC}?['Fecha_Texto']), 'pagina', int(coalesce({DOC}?['Fecha_Pagina'], 0))), "
             f"'x_pct', float({DOC}?['Fecha_X_pct'])), 'y_pct', float({DOC}?['Fecha_Y_pct'])), "
-            f"'lienzo', if(empty({DOC}?['Fecha_Lienzo']), null, {DOC}?['Fecha_Lienzo'])), 'tamano_pt', 10)))",
+            f"'lienzo', if(empty({DOC}?['Fecha_Lienzo']), null, {DOC}?['Fecha_Lienzo'])), 'tamano_pt', float(coalesce({DOC}?['Fecha_Tamano_pt'], 10)))))",
             ok("Posicion_doc")),
         "Llamar_api_firmar": http_api("/firmar", {
             "solicitud_id": ID,

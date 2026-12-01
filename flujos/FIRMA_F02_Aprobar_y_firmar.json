@@ -603,7 +603,7 @@
                         },
                         "Textos_doc": {
                           "type": "Compose",
-                          "inputs": "@if(empty(items('Cada_documento')?['Fecha_Texto']), json('[]'), createArray(addProperty(addProperty(addProperty(addProperty(addProperty(addProperty(json('{}'), 'texto', items('Cada_documento')?['Fecha_Texto']), 'pagina', int(coalesce(items('Cada_documento')?['Fecha_Pagina'], 0))), 'x_pct', float(items('Cada_documento')?['Fecha_X_pct'])), 'y_pct', float(items('Cada_documento')?['Fecha_Y_pct'])), 'lienzo', if(empty(items('Cada_documento')?['Fecha_Lienzo']), null, items('Cada_documento')?['Fecha_Lienzo'])), 'tamano_pt', 10)))",
+                          "inputs": "@if(empty(items('Cada_documento')?['Fecha_Texto']), json('[]'), createArray(addProperty(addProperty(addProperty(addProperty(addProperty(addProperty(json('{}'), 'texto', items('Cada_documento')?['Fecha_Texto']), 'pagina', int(coalesce(items('Cada_documento')?['Fecha_Pagina'], 0))), 'x_pct', float(items('Cada_documento')?['Fecha_X_pct'])), 'y_pct', float(items('Cada_documento')?['Fecha_Y_pct'])), 'lienzo', if(empty(items('Cada_documento')?['Fecha_Lienzo']), null, items('Cada_documento')?['Fecha_Lienzo'])), 'tamano_pt', float(coalesce(items('Cada_documento')?['Fecha_Tamano_pt'], 10)))))",
                           "runAfter": {
                             "Posicion_doc": [
                               "Succeeded"
