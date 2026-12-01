@@ -60,6 +60,27 @@
           "metadata": {
             "schemaName": "ini_FIRMA_CorreoSoporte"
           }
+        },
+        "ini_FIRMA_ListaSolicitudes (ini_FIRMA_ListaSolicitudes)": {
+          "defaultValue": "SIN_CONFIGURAR",
+          "type": "String",
+          "metadata": {
+            "schemaName": "ini_FIRMA_ListaSolicitudes"
+          }
+        },
+        "ini_FIRMA_ListaRoles (ini_FIRMA_ListaRoles)": {
+          "defaultValue": "SIN_CONFIGURAR",
+          "type": "String",
+          "metadata": {
+            "schemaName": "ini_FIRMA_ListaRoles"
+          }
+        },
+        "ini_FIRMA_ListaBitacora (ini_FIRMA_ListaBitacora)": {
+          "defaultValue": "SIN_CONFIGURAR",
+          "type": "String",
+          "metadata": {
+            "schemaName": "ini_FIRMA_ListaBitacora"
+          }
         }
       },
       "triggers": {
@@ -83,7 +104,7 @@
             },
             "parameters": {
               "dataset": "@parameters('ini_FIRMA_SitioUrl (ini_FIRMA_SitioUrl)')",
-              "table": "767347d5-3d27-4b12-8360-f114d5c51002"
+              "table": "@parameters('ini_FIRMA_ListaSolicitudes (ini_FIRMA_ListaSolicitudes)')"
             },
             "authentication": "@parameters('$authentication')"
           }
@@ -100,7 +121,7 @@
             },
             "parameters": {
               "dataset": "@parameters('ini_FIRMA_SitioUrl (ini_FIRMA_SitioUrl)')",
-              "table": "767347d5-3d27-4b12-8360-f114d5c51002",
+              "table": "@parameters('ini_FIRMA_ListaSolicitudes (ini_FIRMA_ListaSolicitudes)')",
               "id": "@triggerOutputs()?['body/ID']",
               "item/Title": "@triggerOutputs()?['body/Title']",
               "item/Accion_Fecha": "@utcNow()"
@@ -119,7 +140,7 @@
             },
             "parameters": {
               "dataset": "@parameters('ini_FIRMA_SitioUrl (ini_FIRMA_SitioUrl)')",
-              "table": "41a2b1f3-f830-4b76-9d11-a7d466020d5a",
+              "table": "@parameters('ini_FIRMA_ListaRoles (ini_FIRMA_ListaRoles)')",
               "$filter": "Activo eq 1",
               "$orderby": "Title",
               "$top": 50
@@ -183,7 +204,7 @@
                     },
                     "parameters": {
                       "dataset": "@parameters('ini_FIRMA_SitioUrl (ini_FIRMA_SitioUrl)')",
-                      "table": "767347d5-3d27-4b12-8360-f114d5c51002",
+                      "table": "@parameters('ini_FIRMA_ListaSolicitudes (ini_FIRMA_ListaSolicitudes)')",
                       "id": "@triggerOutputs()?['body/ID']",
                       "item/Title": "@triggerOutputs()?['body/Title']",
                       "item/Estado/Value": "Cancelado"
@@ -202,7 +223,7 @@
                     },
                     "parameters": {
                       "dataset": "@parameters('ini_FIRMA_SitioUrl (ini_FIRMA_SitioUrl)')",
-                      "table": "05d9b67a-a005-4826-ad13-67a622f834aa",
+                      "table": "@parameters('ini_FIRMA_ListaBitacora (ini_FIRMA_ListaBitacora)')",
                       "item/Title": "Cancelado",
                       "item/Solicitud_ID_Num": "@triggerOutputs()?['body/ID']",
                       "item/Codigo": "@coalesce(triggerOutputs()?['body/Codigo'],'')",
@@ -269,7 +290,7 @@
                       },
                       "parameters": {
                         "dataset": "@parameters('ini_FIRMA_SitioUrl (ini_FIRMA_SitioUrl)')",
-                        "table": "767347d5-3d27-4b12-8360-f114d5c51002",
+                        "table": "@parameters('ini_FIRMA_ListaSolicitudes (ini_FIRMA_ListaSolicitudes)')",
                         "id": "@triggerOutputs()?['body/ID']",
                         "item/Title": "@triggerOutputs()?['body/Title']",
                         "item/Accion": "Revisar",
@@ -289,7 +310,7 @@
                       },
                       "parameters": {
                         "dataset": "@parameters('ini_FIRMA_SitioUrl (ini_FIRMA_SitioUrl)')",
-                        "table": "05d9b67a-a005-4826-ad13-67a622f834aa",
+                        "table": "@parameters('ini_FIRMA_ListaBitacora (ini_FIRMA_ListaBitacora)')",
                         "item/Title": "Cancelación no válida",
                         "item/Solicitud_ID_Num": "@triggerOutputs()?['body/ID']",
                         "item/Codigo": "@coalesce(triggerOutputs()?['body/Codigo'],'')",
@@ -339,7 +360,7 @@
                 },
                 "parameters": {
                   "dataset": "@parameters('ini_FIRMA_SitioUrl (ini_FIRMA_SitioUrl)')",
-                  "table": "767347d5-3d27-4b12-8360-f114d5c51002",
+                  "table": "@parameters('ini_FIRMA_ListaSolicitudes (ini_FIRMA_ListaSolicitudes)')",
                   "id": "@triggerOutputs()?['body/ID']",
                   "item/Title": "@triggerOutputs()?['body/Title']",
                   "item/Accion": "Error",
@@ -363,7 +384,7 @@
                 },
                 "parameters": {
                   "dataset": "@parameters('ini_FIRMA_SitioUrl (ini_FIRMA_SitioUrl)')",
-                  "table": "05d9b67a-a005-4826-ad13-67a622f834aa",
+                  "table": "@parameters('ini_FIRMA_ListaBitacora (ini_FIRMA_ListaBitacora)')",
                   "item/Title": "Error en F04 Cancelar",
                   "item/Solicitud_ID_Num": "@triggerOutputs()?['body/ID']",
                   "item/Codigo": "@coalesce(triggerOutputs()?['body/Codigo'],'')",

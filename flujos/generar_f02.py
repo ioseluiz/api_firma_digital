@@ -74,6 +74,15 @@ def construir() -> dict:
             "y_pct": f"@{DOC}?['Firma_Y_pct']",
             "lienzo": f"@if(empty({DOC}?['Firma_Lienzo']), null, {DOC}?['Firma_Lienzo'])",
         }, ok("Obtener_original")),
+        # Fecha estampada (desde 2026-12-01): si el gerente ubicó la fecha en ESTE documento, un texto en ese punto.
+        # El API acepta hasta 5 textos; hoy la app solo manda la fecha. Sin Fecha_Texto → lista vacía.
+        "Textos_doc": compose(
+            f"@if(empty({DOC}?['Fecha_Texto']), json('[]'), createArray("
+            f"addProperty(addProperty(addProperty(addProperty(addProperty(addProperty(json('{{}}'), "
+            f"'texto', {DOC}?['Fecha_Texto']), 'pagina', int(coalesce({DOC}?['Fecha_Pagina'], 0))), "
+            f"'x_pct', float({DOC}?['Fecha_X_pct'])), 'y_pct', float({DOC}?['Fecha_Y_pct'])), "
+            f"'lienzo', if(empty({DOC}?['Fecha_Lienzo']), null, {DOC}?['Fecha_Lienzo'])), 'tamano_pt', 10)))",
+            ok("Posicion_doc")),
         "Llamar_api_firmar": http_api("/firmar", {
             "solicitud_id": ID,
             "codigo": f"@{DOC}?['Codigo_Doc']",
@@ -89,7 +98,8 @@ def construir() -> dict:
             "fecha_firma": "@outputs('Fecha_firma_local')",
             "posicion": "@outputs('Posicion_doc')",
             "sello": {"texto": "@equals(toUpper(coalesce(first(body('Param_Sello'))?['Valor'],'NO')),'SI')", "codigo_verificacion": True},
-        }, ok("Posicion_doc"),
+            "textos": "@outputs('Textos_doc')",
+        }, ok("Textos_doc"),
             retry={"type": "exponential", "count": 4, "interval": "PT20S", "minimumInterval": "PT20S", "maximumInterval": "PT5M"},
             timeout="PT2M"),
         "Analizar_respuesta": {
@@ -135,6 +145,8 @@ def construir() -> dict:
             "' · imagen=', if(greater(length(body('Imagenes_adjuntas')), 0), concat('adjunto:', last(body('Imagenes_adjuntas'))?['DisplayName']), outputs('Imagen_Id')), "
             "' · firma_mm=', string(body('Analizar_respuesta')?['firma_mm']), "
             f"' · clic=', string({DOC}?['Firma_X_pct']), '/', string({DOC}?['Firma_Y_pct']), "
+    f"' · fecha=', coalesce({DOC}?['Fecha_Texto'], '-'), '@p', string(coalesce({DOC}?['Fecha_Pagina'], 0)), "
+    "' · textos_mm=', string(body('Analizar_respuesta')?['textos_mm']), "
             "' · sha256=', body('Analizar_respuesta')?['sha256'], "
             "' · verif=', body('Analizar_respuesta')?['codigo_verificacion'], ' · ', string(body('Analizar_respuesta')?['duracion_ms']), ' ms', "
             "' · visor=', if(equals(actions('Visor_doc_firmado')?['status'],'Succeeded'), 'ok', 'no disponible'))",

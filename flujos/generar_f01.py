@@ -27,9 +27,10 @@ from pathlib import Path
 AQUI = Path(__file__).resolve().parent
 sys.path.insert(0, str(AQUI))
 from comun import (  # noqa: E402
-    BIBLIOTECA, ID, ID_FILTRO, LISTA_DOCUMENTOS, SITIO, compose, condicion, despues, foreach, http_api, incrementar, ok, scope, sp,
+    BIBLIOTECA, ID, ID_FILTRO, LISTA_DOCUMENTOS, LISTA_SOLICITUDES, MODO, SITIO, compose, condicion, despues, foreach, http_api, incrementar, ok, scope, sp,
     variable_inicial,
 )
+from ajustar_listas import asegurar_parametros, sustituir_guids  # noqa: E402
 
 BASE = AQUI / "base" / "FIRMA_F01_base_2026-11-24.json"
 DESTINO = AQUI / "FIRMA_F01_Registrar_envio.json"
@@ -41,7 +42,8 @@ GERENTE_AVISADO = "equals(coalesce(triggerOutputs()?['body/Correo_Gerente_Enviad
 
 
 def construir() -> dict:
-    d = json.loads(BASE.read_text(encoding="utf-8"))
+    # La línea base lleva los GUID de las listas de producción: pasan a variables de entorno (ajustar_listas.py).
+    d = json.loads(sustituir_guids(BASE.read_text(encoding="utf-8"))[0])
     df = d["properties"]["definition"]
     acts = df["actions"]
     tr = acts["Try"]["actions"]
@@ -69,7 +71,7 @@ def construir() -> dict:
         viejo, "if(greater(length(body('Filtrar_memo')),0),'','Debe haber al menos un archivo PDF a firmar (MEMO_....pdf). ')")
     # Si la app ya avisó al gerente, el correo de «no se pudo enviar» le llega también a él para que ignore el aviso.
     sino["Correo_invalido"]["inputs"]["parameters"]["emailMessage/Cc"] = (
-        f"@{{if({GERENTE_AVISADO}, coalesce(first(body('Filtrar_Gerente'))?['Email'],''), '')}}"
+        f"@{{if(and(not(equals({MODO},'SI')), {GERENTE_AVISADO}), coalesce(first(body('Filtrar_Gerente'))?['Email'],''), '')}}"
     )
 
     # ---- un documento → N documentos
@@ -84,7 +86,7 @@ def construir() -> dict:
         "Sumar_orden_doc": incrementar("OrdenDoc"),
         "Doc": scope({
             "Contenido_doc": sp("GetAttachmentContent", {
-                "dataset": SITIO, "table": "767347d5-3d27-4b12-8360-f114d5c51002", "itemId": ID,
+                "dataset": SITIO, "table": LISTA_SOLICITUDES, "itemId": ID,
                 "attachmentId": "@items('Cada_documento')?['Id']",
             }),
             "Nombre_doc": compose(f"@concat('Original_', {NN}, '_', items('Cada_documento')?['DisplayName'])", ok("Contenido_doc")),
@@ -150,6 +152,7 @@ def construir() -> dict:
 
 if __name__ == "__main__":
     d = construir()
+    asegurar_parametros(d)
     DESTINO.write_text(json.dumps(d, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     then = d["properties"]["definition"]["actions"]["Try"]["actions"]["Validar_adjuntos"]["actions"]
     print(f"escrito {DESTINO.name}: rama válida = {list(then)}")

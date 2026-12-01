@@ -1,3 +1,3 @@
 """Servicio de firma: estampa la imagen de la firma del gerente en un PDF."""
 
-VERSION = "0.5.1"
+VERSION = "0.6.0"

@@ -29,6 +29,12 @@
         "null"
       ]
     },
+    "textos_mm": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
     "firmante": {
       "type": "string"
     },

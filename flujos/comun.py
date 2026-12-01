@@ -17,11 +17,21 @@ SOPORTE = "parameters('ini_FIRMA_CorreoSoporte (ini_FIRMA_CorreoSoporte)')"
 API_URL = "parameters('ini_FIRMA_ApiUrl (ini_FIRMA_ApiUrl)')"
 API_KEY = "parameters('ini_FIRMA_ApiKey (ini_FIRMA_ApiKey)')"
 APP_URL = "parameters('ini_FIRMA_AppUrl (ini_FIRMA_AppUrl)')"
-LISTA_SOLICITUDES = "767347d5-3d27-4b12-8360-f114d5c51002"
-LISTA_BITACORA = "05d9b67a-a005-4826-ad13-67a622f834aa"
-LISTA_ROLES = "41a2b1f3-f830-4b76-9d11-a7d466020d5a"
-LISTA_PARAMETROS = "5b8a0ed7-f8c3-44da-864a-6565621accd4"
-LISTA_DOCUMENTOS = "21902b20-1db8-4d91-b493-01372bfd4ee8"   # FIRMA_Solicitud_Documentos (una fila por documento a firmar)
+# Las listas se resuelven por variable de entorno (como la biblioteca) desde 2026-12-01, para que IN_DevTest
+# apunte al subsitio .../FirmaMemos/dev y producción al sitio FirmaMemos con el mismo JSON. Los GUID de
+# producción quedan aquí solo para `ajustar_listas.py` (línea base de F03/F04/F05) y para documentar.
+LISTA_SOLICITUDES = "@parameters('ini_FIRMA_ListaSolicitudes (ini_FIRMA_ListaSolicitudes)')"
+LISTA_BITACORA = "@parameters('ini_FIRMA_ListaBitacora (ini_FIRMA_ListaBitacora)')"
+LISTA_ROLES = "@parameters('ini_FIRMA_ListaRoles (ini_FIRMA_ListaRoles)')"
+LISTA_PARAMETROS = "@parameters('ini_FIRMA_ListaParametros (ini_FIRMA_ListaParametros)')"
+LISTA_DOCUMENTOS = "@parameters('ini_FIRMA_ListaDocumentos (ini_FIRMA_ListaDocumentos)')"   # FIRMA_Solicitud_Documentos
+LISTAS_PROD_GUID = {   # sitio FirmaMemos (producción); el subsitio dev tiene otros GUID (ver flujos/README.md)
+    "ini_FIRMA_ListaSolicitudes": "767347d5-3d27-4b12-8360-f114d5c51002",
+    "ini_FIRMA_ListaBitacora": "05d9b67a-a005-4826-ad13-67a622f834aa",
+    "ini_FIRMA_ListaRoles": "41a2b1f3-f830-4b76-9d11-a7d466020d5a",
+    "ini_FIRMA_ListaParametros": "5b8a0ed7-f8c3-44da-864a-6565621accd4",
+    "ini_FIRMA_ListaDocumentos": "21902b20-1db8-4d91-b493-01372bfd4ee8",
+}
 ID = "@triggerOutputs()?['body/ID']"
 ID_FILTRO = "@{triggerOutputs()?['body/ID']}"  # para $filter: una expresión en medio de un texto va entre @{...}
 TITULO = "@triggerOutputs()?['body/Title']"
@@ -33,7 +43,9 @@ AUTH = "@parameters('$authentication')"
 PIE = '<p style="margin:16px 0 0;color:#6b7280;font-size:12px">Firma de Documentos · INI. Correo automático, no responder.</p>'
 
 VARIABLES_ENTORNO = ("ini_FIRMA_SitioUrl", "ini_FIRMA_BibliotecaId", "ini_FIRMA_ModoPrueba", "ini_FIRMA_CorreoSoporte",
-                     "ini_FIRMA_ApiUrl", "ini_FIRMA_ApiKey", "ini_FIRMA_AppUrl")
+                     "ini_FIRMA_ApiUrl", "ini_FIRMA_ApiKey", "ini_FIRMA_AppUrl",
+                     "ini_FIRMA_ListaSolicitudes", "ini_FIRMA_ListaDocumentos", "ini_FIRMA_ListaRoles",
+                     "ini_FIRMA_ListaBitacora", "ini_FIRMA_ListaParametros")
 
 
 def parametros_flujo(nombres=VARIABLES_ENTORNO) -> dict:

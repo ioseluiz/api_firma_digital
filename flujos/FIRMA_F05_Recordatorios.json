@@ -60,6 +60,27 @@
           "metadata": {
             "schemaName": "ini_FIRMA_CorreoSoporte"
           }
+        },
+        "ini_FIRMA_ListaSolicitudes (ini_FIRMA_ListaSolicitudes)": {
+          "defaultValue": "SIN_CONFIGURAR",
+          "type": "String",
+          "metadata": {
+            "schemaName": "ini_FIRMA_ListaSolicitudes"
+          }
+        },
+        "ini_FIRMA_ListaRoles (ini_FIRMA_ListaRoles)": {
+          "defaultValue": "SIN_CONFIGURAR",
+          "type": "String",
+          "metadata": {
+            "schemaName": "ini_FIRMA_ListaRoles"
+          }
+        },
+        "ini_FIRMA_ListaParametros (ini_FIRMA_ListaParametros)": {
+          "defaultValue": "SIN_CONFIGURAR",
+          "type": "String",
+          "metadata": {
+            "schemaName": "ini_FIRMA_ListaParametros"
+          }
         }
       },
       "triggers": {
@@ -111,7 +132,7 @@
             },
             "parameters": {
               "dataset": "@parameters('ini_FIRMA_SitioUrl (ini_FIRMA_SitioUrl)')",
-              "table": "41a2b1f3-f830-4b76-9d11-a7d466020d5a",
+              "table": "@parameters('ini_FIRMA_ListaRoles (ini_FIRMA_ListaRoles)')",
               "$filter": "Activo eq 1",
               "$orderby": "Title",
               "$top": 50
@@ -158,7 +179,7 @@
             },
             "parameters": {
               "dataset": "@parameters('ini_FIRMA_SitioUrl (ini_FIRMA_SitioUrl)')",
-              "table": "5b8a0ed7-f8c3-44da-864a-6565621accd4",
+              "table": "@parameters('ini_FIRMA_ListaParametros (ini_FIRMA_ListaParametros)')",
               "$filter": "Clave eq 'Dias_Recordatorio'",
               "$top": 1
             },
@@ -189,7 +210,7 @@
             },
             "parameters": {
               "dataset": "@parameters('ini_FIRMA_SitioUrl (ini_FIRMA_SitioUrl)')",
-              "table": "767347d5-3d27-4b12-8360-f114d5c51002",
+              "table": "@parameters('ini_FIRMA_ListaSolicitudes (ini_FIRMA_ListaSolicitudes)')",
               "$filter": "Estado eq 'Pendiente de firma'",
               "$orderby": "Fecha_Envio asc",
               "$top": 100
@@ -269,7 +290,7 @@
                     },
                     "parameters": {
                       "dataset": "@parameters('ini_FIRMA_SitioUrl (ini_FIRMA_SitioUrl)')",
-                      "table": "767347d5-3d27-4b12-8360-f114d5c51002",
+                      "table": "@parameters('ini_FIRMA_ListaSolicitudes (ini_FIRMA_ListaSolicitudes)')",
                       "id": "@items('Cada_urgente')?['ID']",
                       "item/Title": "@items('Cada_urgente')?['Title']",
                       "item/Recordatorios_Enviados": "@add(coalesce(items('Cada_urgente')?['Recordatorios_Enviados'],0),1)"
@@ -312,7 +333,7 @@
                     },
                     "parameters": {
                       "dataset": "@parameters('ini_FIRMA_SitioUrl (ini_FIRMA_SitioUrl)')",
-                      "table": "767347d5-3d27-4b12-8360-f114d5c51002",
+                      "table": "@parameters('ini_FIRMA_ListaSolicitudes (ini_FIRMA_ListaSolicitudes)')",
                       "id": "@items('Cada_normal')?['ID']",
                       "item/Title": "@items('Cada_normal')?['Title']",
                       "item/Recordatorios_Enviados": "@add(coalesce(items('Cada_normal')?['Recordatorios_Enviados'],0),1)"

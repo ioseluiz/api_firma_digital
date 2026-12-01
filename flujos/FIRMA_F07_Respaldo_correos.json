@@ -81,6 +81,41 @@
           "metadata": {
             "schemaName": "ini_FIRMA_AppUrl"
           }
+        },
+        "ini_FIRMA_ListaSolicitudes (ini_FIRMA_ListaSolicitudes)": {
+          "defaultValue": "SIN_CONFIGURAR",
+          "type": "String",
+          "metadata": {
+            "schemaName": "ini_FIRMA_ListaSolicitudes"
+          }
+        },
+        "ini_FIRMA_ListaDocumentos (ini_FIRMA_ListaDocumentos)": {
+          "defaultValue": "SIN_CONFIGURAR",
+          "type": "String",
+          "metadata": {
+            "schemaName": "ini_FIRMA_ListaDocumentos"
+          }
+        },
+        "ini_FIRMA_ListaRoles (ini_FIRMA_ListaRoles)": {
+          "defaultValue": "SIN_CONFIGURAR",
+          "type": "String",
+          "metadata": {
+            "schemaName": "ini_FIRMA_ListaRoles"
+          }
+        },
+        "ini_FIRMA_ListaBitacora (ini_FIRMA_ListaBitacora)": {
+          "defaultValue": "SIN_CONFIGURAR",
+          "type": "String",
+          "metadata": {
+            "schemaName": "ini_FIRMA_ListaBitacora"
+          }
+        },
+        "ini_FIRMA_ListaParametros (ini_FIRMA_ListaParametros)": {
+          "defaultValue": "SIN_CONFIGURAR",
+          "type": "String",
+          "metadata": {
+            "schemaName": "ini_FIRMA_ListaParametros"
+          }
         }
       },
       "triggers": {
@@ -151,7 +186,7 @@
             },
             "parameters": {
               "dataset": "@parameters('ini_FIRMA_SitioUrl (ini_FIRMA_SitioUrl)')",
-              "table": "41a2b1f3-f830-4b76-9d11-a7d466020d5a",
+              "table": "@parameters('ini_FIRMA_ListaRoles (ini_FIRMA_ListaRoles)')",
               "$filter": "Activo eq 1",
               "$orderby": "Title",
               "$top": 50
@@ -198,7 +233,7 @@
             },
             "parameters": {
               "dataset": "@parameters('ini_FIRMA_SitioUrl (ini_FIRMA_SitioUrl)')",
-              "table": "767347d5-3d27-4b12-8360-f114d5c51002",
+              "table": "@parameters('ini_FIRMA_ListaSolicitudes (ini_FIRMA_ListaSolicitudes)')",
               "$filter": "Estado eq 'Firmado' and Correo_Firmado_Pendiente eq 1 and Fecha_Firma lt '@{formatDateTime(addHours(utcNow(),-4),'yyyy-MM-ddTHH:mm:ssZ')}'",
               "$orderby": "Fecha_Firma asc",
               "$top": 50
@@ -228,7 +263,7 @@
                 },
                 "parameters": {
                   "dataset": "@parameters('ini_FIRMA_SitioUrl (ini_FIRMA_SitioUrl)')",
-                  "table": "767347d5-3d27-4b12-8360-f114d5c51002",
+                  "table": "@parameters('ini_FIRMA_ListaSolicitudes (ini_FIRMA_ListaSolicitudes)')",
                   "id": "@items('Cada_solicitud')?['ID']",
                   "item/Title": "@{items('Cada_solicitud')?['Title']}",
                   "item/Correo_Firmado_Pendiente": false,
@@ -248,7 +283,7 @@
                 },
                 "parameters": {
                   "dataset": "@parameters('ini_FIRMA_SitioUrl (ini_FIRMA_SitioUrl)')",
-                  "table": "767347d5-3d27-4b12-8360-f114d5c51002",
+                  "table": "@parameters('ini_FIRMA_ListaSolicitudes (ini_FIRMA_ListaSolicitudes)')",
                   "$filter": "ID eq @{items('Cada_solicitud')?['ID']}",
                   "$top": 1
                 },
@@ -311,7 +346,7 @@
                     },
                     "parameters": {
                       "dataset": "@parameters('ini_FIRMA_SitioUrl (ini_FIRMA_SitioUrl)')",
-                      "table": "21902b20-1db8-4d91-b493-01372bfd4ee8",
+                      "table": "@parameters('ini_FIRMA_ListaDocumentos (ini_FIRMA_ListaDocumentos)')",
                       "$filter": "Solicitud_ID_Num eq @{items('Cada_solicitud')?['ID']} and Estado_Doc eq 'Firmado'",
                       "$orderby": "Orden asc",
                       "$top": 50
@@ -474,7 +509,7 @@
                     },
                     "parameters": {
                       "dataset": "@parameters('ini_FIRMA_SitioUrl (ini_FIRMA_SitioUrl)')",
-                      "table": "767347d5-3d27-4b12-8360-f114d5c51002",
+                      "table": "@parameters('ini_FIRMA_ListaSolicitudes (ini_FIRMA_ListaSolicitudes)')",
                       "id": "@items('Cada_solicitud')?['ID']",
                       "item/Title": "@{items('Cada_solicitud')?['Title']}",
                       "item/Correo_Firmado_Enviado_Por": "@{concat('respaldo automático (F07) — ', coalesce(first(body('Filtrar_Gerente'))?['Email'],''))}",
@@ -498,7 +533,7 @@
                     },
                     "parameters": {
                       "dataset": "@parameters('ini_FIRMA_SitioUrl (ini_FIRMA_SitioUrl)')",
-                      "table": "05d9b67a-a005-4826-ad13-67a622f834aa",
+                      "table": "@parameters('ini_FIRMA_ListaBitacora (ini_FIRMA_ListaBitacora)')",
                       "item/Title": "Correo de firmado (respaldo)",
                       "item/Solicitud_ID_Num": "@items('Cada_solicitud')?['ID']",
                       "item/Codigo": "@{items('Cada_solicitud')?['Codigo']}",

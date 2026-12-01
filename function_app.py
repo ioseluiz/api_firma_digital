@@ -32,7 +32,7 @@ from pydantic import ValidationError
 
 from firma import VERSION
 from firma.errores import ErrorFirma, PdfDemasiadoGrande, PdfInvalido, PeticionInvalida, VisorNoEncontrado
-from firma.estampar import PT_POR_MM, TEXTO_SELLO_POR_DEFECTO, ParametrosEstampado, estampar, rect_pagina_en_lienzo
+from firma.estampar import PT_POR_MM, TEXTO_SELLO_POR_DEFECTO, ParametrosEstampado, TextoParams, estampar, rect_pagina_en_lienzo
 from firma.imagenes import OrigenImagenes, origen_desde_entorno
 from firma.modelos import (
     lienzo_a_tupla,
@@ -464,6 +464,11 @@ def firmar(req: func.HttpRequest) -> func.HttpResponse:
             sello_texto=peticion.sello.texto,
             sello_codigo=peticion.sello.codigo_verificacion,
             plantilla_sello=os.getenv("FIRMA_TEXTO_SELLO", TEXTO_SELLO_POR_DEFECTO),
+            textos=tuple(
+                TextoParams(texto=t.texto, pagina=t.pagina, x_pct=t.x_pct, y_pct=t.y_pct,
+                            lienzo=lienzo_a_tupla(t.lienzo), tamano_pt=t.tamano_pt)
+                for t in peticion.textos
+            ),
         )
         resultado = estampar(pdf, imagen, params)
 
@@ -482,6 +487,7 @@ def firmar(req: func.HttpRequest) -> func.HttpResponse:
                 "ancho": round((resultado.rect_firma[2] - resultado.rect_firma[0]) / PT_POR_MM, 1),
                 "alto": round((resultado.rect_firma[3] - resultado.rect_firma[1]) / PT_POR_MM, 1),
             },
+            textos_mm=list(resultado.textos_mm),
             firmante=peticion.firmante.nombre,
             fecha_firma=peticion.fecha_firma,
             duracion_ms=duracion_ms,

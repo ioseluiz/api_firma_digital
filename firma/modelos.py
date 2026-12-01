@@ -99,6 +99,17 @@ class Posicion(BaseModel):
     )
 
 
+class TextoPosicionado(BaseModel):
+    """Un texto corto (p. ej. la fecha) estampado en el punto que marcó el gerente, en cualquier página."""
+
+    texto: str = Field(min_length=1, max_length=120)
+    pagina: int = Field(default=0, ge=0, description="0 = última página; n = página n (base 1)")
+    x_pct: float = Field(ge=0, le=100, description="Centro del texto como % del ancho (desde la izquierda)")
+    y_pct: float = Field(ge=0, le=100, description="Centro del texto como % del alto (desde arriba)")
+    lienzo: Optional[str] = Field(default=None, pattern=r"^[1-9]\d{0,4}x[1-9]\d{0,4}$", description="Como en posicion.lienzo: si viene, x_pct/y_pct son % de ese lienzo")
+    tamano_pt: float = Field(default=10.0, ge=6, le=24, description="Tamaño de la letra en puntos (Helvetica)")
+
+
 class Sello(BaseModel):
     """Por defecto NO se escribe nada: solo la imagen, incrustada en el contenido de la página."""
 
@@ -114,6 +125,7 @@ class FirmaRequest(BaseModel):
     fecha_firma: str = Field(description="Hora local de Panamá en ISO 8601, p. ej. 2026-11-18T14:05:12")
     posicion: Posicion = Field(default_factory=Posicion)
     sello: Sello = Field(default_factory=Sello)
+    textos: list[TextoPosicionado] = Field(default_factory=list, max_length=5, description="Textos a estampar en puntos marcados (p. ej. la fecha). Vacío = ninguno")
 
     @field_validator("pdf_base64", mode="before")
     @classmethod
@@ -143,6 +155,7 @@ class FirmaResponse(BaseModel):
     pagina_firmada: int
     ancla_encontrada: Optional[bool] = Field(default=None, description="null si no se pidió ancla")
     firma_mm: Optional[dict[str, float]] = Field(default=None, description="Dónde quedó la imagen en la página firmada: x, y (esquina superior izquierda, desde arriba a la izquierda), ancho, alto, en mm")
+    textos_mm: list[dict[str, float]] = Field(default_factory=list, description="Uno por texto estampado, en el orden de la petición: pagina, x, y (esquina superior izquierda), ancho, alto, en mm")
     firmante: str
     fecha_firma: str
     duracion_ms: int

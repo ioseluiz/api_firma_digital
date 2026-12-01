@@ -35,6 +35,20 @@ _SELLO_ALTO_PT = 2 * (_SELLO_TAMANO * 1.25) + 2   # dos líneas
 _SELLO_COLOR = (0.35, 0.35, 0.35)
 _MARGEN_PT = 5 * PT_POR_MM
 
+# Textos estampados en un punto (p. ej. la fecha): Helvetica negra, centrados en el clic.
+_TEXTO_FONT = "helv"
+_TEXTO_COLOR = (0.0, 0.0, 0.0)
+
+
+@dataclass(frozen=True)
+class TextoParams:
+    texto: str
+    pagina: int = 0                          # 0 = última
+    x_pct: float = 50.0                      # centro del texto, % del ancho desde la izquierda
+    y_pct: float = 50.0                      # centro del texto, % del alto desde ARRIBA
+    lienzo: Optional[tuple[float, float]] = None
+    tamano_pt: float = 10.0
+
 
 @dataclass(frozen=True)
 class ParametrosEstampado:
@@ -56,6 +70,7 @@ class ParametrosEstampado:
     sello_texto: bool = False                # por defecto solo la imagen, sin texto
     sello_codigo: bool = True
     plantilla_sello: str = TEXTO_SELLO_POR_DEFECTO
+    textos: tuple[TextoParams, ...] = ()     # textos sueltos (fecha, etc.) en el punto marcado; por defecto ninguno
 
 
 @dataclass(frozen=True)
@@ -67,6 +82,7 @@ class ResultadoEstampado:
     pagina_firmada: int                  # base 1
     ancla_encontrada: Optional[bool]     # None si no se pidió ancla
     rect_firma: tuple[float, float, float, float]   # en puntos, "como se ve"; para pruebas y diagnóstico
+    textos_mm: tuple[dict, ...] = ()                 # uno por texto estampado: pagina, x, y, ancho, alto (mm)
 
 
 def codigo_verificacion(pdf_original: bytes, codigo: str, fecha_firma: datetime) -> str:
@@ -311,6 +327,33 @@ def _insertar_sello(
         )
 
 
+def _insertar_texto(doc: pymupdf.Document, t: TextoParams) -> dict:
+    """Escribe un texto corto centrado en el punto marcado (misma geometría que el clic de la firma).
+    Devuelve dónde quedó, en mm desde la esquina superior izquierda."""
+    idx = _indice_pagina(doc, t.pagina)
+    page = doc[idx]
+    rect_pagina = page.rect
+    x_pct, y_pct = t.x_pct, t.y_pct
+    if t.lienzo:
+        x_pct, y_pct = pct_lienzo_a_pagina(x_pct, y_pct, rect_pagina.width, rect_pagina.height, t.lienzo)
+    cx = rect_pagina.x0 + rect_pagina.width * x_pct / 100.0
+    cy = rect_pagina.y0 + rect_pagina.height * y_pct / 100.0
+    ancho_pt = pymupdf.get_text_length(t.texto, fontname=_TEXTO_FONT, fontsize=t.tamano_pt) + 4
+    alto_pt = t.tamano_pt * 1.5
+    rect = _ajustar_dentro(pymupdf.Rect(cx - ancho_pt / 2, cy - alto_pt / 2, cx + ancho_pt / 2, cy + alto_pt / 2), rect_pagina)
+    sobrante = page.insert_textbox(
+        rect, t.texto, fontsize=t.tamano_pt, fontname=_TEXTO_FONT, color=_TEXTO_COLOR, align=pymupdf.TEXT_ALIGN_CENTER,
+    )
+    if sobrante < 0:
+        page.insert_text(pymupdf.Point(rect.x0, rect.y0 + t.tamano_pt), t.texto, fontsize=t.tamano_pt,
+                         fontname=_TEXTO_FONT, color=_TEXTO_COLOR)
+    return {
+        "pagina": idx + 1,
+        "x": round(rect.x0 / PT_POR_MM, 1), "y": round(rect.y0 / PT_POR_MM, 1),
+        "ancho": round(rect.width / PT_POR_MM, 1), "alto": round(rect.height / PT_POR_MM, 1),
+    }
+
+
 def estampar(pdf: bytes, imagen: bytes, p: ParametrosEstampado) -> ResultadoEstampado:
     """Estampa la firma y el sello. Función pura: no toca disco ni red."""
     verif = codigo_verificacion(pdf, p.codigo, p.fecha_firma)
@@ -329,6 +372,8 @@ def estampar(pdf: bytes, imagen: bytes, p: ParametrosEstampado) -> ResultadoEsta
         page.insert_image(rect, stream=imagen, keep_proportion=True, overlay=True)
         if p.sello_texto:
             _insertar_sello(page, rect, _texto_sello(p, verif), rect_ancla)
+        # Textos sueltos (la fecha que el gerente ubicó con un clic), después de la firma y del sello.
+        textos_mm = tuple(_insertar_texto(doc, t) for t in p.textos)
 
         md = dict(doc.metadata or {})
         md["keywords"] = f"{p.codigo}; firmado electrónicamente"
@@ -343,6 +388,7 @@ def estampar(pdf: bytes, imagen: bytes, p: ParametrosEstampado) -> ResultadoEsta
             pagina_firmada=idx + 1,
             ancla_encontrada=ancla_encontrada,
             rect_firma=(rect.x0, rect.y0, rect.x1, rect.y1),
+            textos_mm=textos_mm,
         )
     finally:
         doc.close()

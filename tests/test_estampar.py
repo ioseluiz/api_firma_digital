@@ -240,6 +240,43 @@ def test_posicion_por_porcentaje_en_el_borde_se_queda_dentro(pdf_1_pagina, image
     assert x1 <= page.rect.width and y1 <= page.rect.height and x0 >= 0 and y0 >= 0
 
 
+def test_texto_posicionado_se_centra_en_el_punto_de_su_pagina(pdf_con_ancla, imagen_firma, fecha):
+    from firma.estampar import TextoParams
+
+    t = TextoParams(texto="01/12/2026", pagina=2, x_pct=30, y_pct=80, tamano_pt=10)
+    r = estampar(pdf_con_ancla, imagen_firma, params(fecha_firma=fecha, textos=(t,)))
+    doc = abrir(r.pdf)
+    assert r.pagina_firmada == 3                      # la firma sigue en la última página
+    assert "01/12/2026" in doc[1].get_text() and "01/12/2026" not in doc[0].get_text() and "01/12/2026" not in doc[2].get_text()
+    (m,) = r.textos_mm
+    assert m["pagina"] == 2
+    page = doc[1]
+    cx = (m["x"] + m["ancho"] / 2) * PT_POR_MM
+    cy = (m["y"] + m["alto"] / 2) * PT_POR_MM
+    assert abs(cx - page.rect.width * 0.30) < 1 and abs(cy - page.rect.height * 0.80) < 1
+
+
+def test_texto_posicionado_pagina_cero_es_la_ultima_y_fuera_de_rango_falla(pdf_con_ancla, imagen_firma, fecha):
+    from firma.estampar import TextoParams
+
+    r = estampar(pdf_con_ancla, imagen_firma, params(fecha_firma=fecha, textos=(TextoParams(texto="hoy", pagina=0, x_pct=50, y_pct=50),)))
+    assert r.textos_mm[0]["pagina"] == 3
+    with pytest.raises(PaginaFueraDeRango):
+        estampar(pdf_con_ancla, imagen_firma, params(fecha_firma=fecha, textos=(TextoParams(texto="hoy", pagina=9, x_pct=50, y_pct=50),)))
+
+
+def test_texto_posicionado_en_el_borde_queda_dentro_y_con_lienzo(pdf_1_pagina, imagen_firma, fecha):
+    from firma.estampar import TextoParams
+
+    r = estampar(pdf_1_pagina, imagen_firma, params(fecha_firma=fecha, textos=(
+        TextoParams(texto="31/12/2026", pagina=1, x_pct=100, y_pct=0, lienzo=(880.0, 600.0)),)))
+    page = abrir(r.pdf)[0]
+    m = r.textos_mm[0]
+    assert m["x"] >= 0 and m["y"] >= 0
+    assert (m["x"] + m["ancho"]) * PT_POR_MM <= page.rect.width + 0.5
+    assert "31/12/2026" in page.get_text()
+
+
 def test_lienzo_convierte_el_clic_a_porcentaje_de_pagina():
     from firma.estampar import pct_lienzo_a_pagina, rect_pagina_en_lienzo
 
@@ -273,6 +310,21 @@ def test_posicion_por_porcentaje_con_lienzo(pdf_1_pagina, imagen_firma, fecha):
     r = estampar(pdf_1_pagina, imagen_firma, ParametrosEstampado(codigo="X-1", fecha_firma=fecha, x_pct=x_pct, y_pct=y_pct, lienzo=(880, 640)))
     x0, y0, x1, y1 = r.rect_firma
     assert abs((x0 + x1) / 2 - page.rect.width * 0.25) < 1 and abs((y0 + y1) / 2 - page.rect.height * 0.75) < 1
+
+
+def test_modelo_texto_posicionado_valida_campos():
+    import pydantic
+
+    from firma.modelos import FirmaRequest, TextoPosicionado
+
+    assert TextoPosicionado(texto="01/12/2026", x_pct=10, y_pct=20).tamano_pt == 10.0
+    with pytest.raises(pydantic.ValidationError):
+        TextoPosicionado(texto="01/12/2026", x_pct=10, y_pct=20, tamano_pt=50)
+    with pytest.raises(pydantic.ValidationError):
+        TextoPosicionado(texto="", x_pct=10, y_pct=20)
+    with pytest.raises(pydantic.ValidationError):
+        TextoPosicionado(texto="x", x_pct=10, y_pct=20, lienzo="880 x 600")
+    assert "textos" in FirmaRequest.model_fields
 
 
 def test_modelo_posicion_valida_lienzo():

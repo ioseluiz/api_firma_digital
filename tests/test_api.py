@@ -203,6 +203,30 @@ def test_firmar_pdf_cifrado(app_local, pdf_cifrado):
     assert json.loads(resp.get_body())["error"] == "pdf_invalido"
 
 
+def test_firmar_con_texto_posicionado_devuelve_textos_mm(app_local, pdf_con_ancla):
+    req = peticion(cuerpo_valido(pdf_con_ancla, textos=[{"texto": "01/12/2026", "pagina": 2, "x_pct": 40, "y_pct": 90, "lienzo": "880x600"}]),
+                   headers={"Content-Type": "application/json"})
+    resp = app_local.firmar.build().get_user_function()(req)
+    assert resp.status_code == 200, resp.get_body()
+    datos = json.loads(resp.get_body())
+    assert datos["textos_mm"] and datos["textos_mm"][0]["pagina"] == 2
+    pdf = base64.b64decode(datos["pdf_firmado_base64"])
+    import pymupdf
+    doc = pymupdf.open(stream=pdf, filetype="pdf")
+    assert "01/12/2026" in doc[1].get_text() and "01/12/2026" not in doc[0].get_text()
+
+
+def test_firmar_sin_textos_responde_lista_vacia(app_local, pdf_1_pagina):
+    resp = app_local.firmar.build().get_user_function()(peticion(cuerpo_valido(pdf_1_pagina), headers={"Content-Type": "application/json"}))
+    assert resp.status_code == 200 and json.loads(resp.get_body())["textos_mm"] == []
+
+
+def test_firmar_texto_invalido_responde_400(app_local, pdf_1_pagina):
+    resp = app_local.firmar.build().get_user_function()(
+        peticion(cuerpo_valido(pdf_1_pagina, textos=[{"texto": "x", "x_pct": 10, "y_pct": 10, "tamano_pt": 50}]), headers={"Content-Type": "application/json"}))
+    assert resp.status_code == 400
+
+
 def test_firmar_pagina_fuera_de_rango(app_local, pdf_1_pagina):
     resp = app_local.firmar.build().get_user_function()(peticion(cuerpo_valido(pdf_1_pagina, posicion={"pagina": 9})))
     assert resp.status_code == 400

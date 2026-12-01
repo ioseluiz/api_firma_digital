@@ -81,6 +81,41 @@
           "metadata": {
             "schemaName": "ini_FIRMA_AppUrl"
           }
+        },
+        "ini_FIRMA_ListaSolicitudes (ini_FIRMA_ListaSolicitudes)": {
+          "defaultValue": "SIN_CONFIGURAR",
+          "type": "String",
+          "metadata": {
+            "schemaName": "ini_FIRMA_ListaSolicitudes"
+          }
+        },
+        "ini_FIRMA_ListaDocumentos (ini_FIRMA_ListaDocumentos)": {
+          "defaultValue": "SIN_CONFIGURAR",
+          "type": "String",
+          "metadata": {
+            "schemaName": "ini_FIRMA_ListaDocumentos"
+          }
+        },
+        "ini_FIRMA_ListaRoles (ini_FIRMA_ListaRoles)": {
+          "defaultValue": "SIN_CONFIGURAR",
+          "type": "String",
+          "metadata": {
+            "schemaName": "ini_FIRMA_ListaRoles"
+          }
+        },
+        "ini_FIRMA_ListaBitacora (ini_FIRMA_ListaBitacora)": {
+          "defaultValue": "SIN_CONFIGURAR",
+          "type": "String",
+          "metadata": {
+            "schemaName": "ini_FIRMA_ListaBitacora"
+          }
+        },
+        "ini_FIRMA_ListaParametros (ini_FIRMA_ListaParametros)": {
+          "defaultValue": "SIN_CONFIGURAR",
+          "type": "String",
+          "metadata": {
+            "schemaName": "ini_FIRMA_ListaParametros"
+          }
         }
       },
       "triggers": {
@@ -94,7 +129,7 @@
             },
             "parameters": {
               "dataset": "@parameters('ini_FIRMA_SitioUrl (ini_FIRMA_SitioUrl)')",
-              "table": "767347d5-3d27-4b12-8360-f114d5c51002"
+              "table": "@parameters('ini_FIRMA_ListaSolicitudes (ini_FIRMA_ListaSolicitudes)')"
             },
             "authentication": "@parameters('$authentication')"
           },
@@ -126,7 +161,7 @@
             },
             "parameters": {
               "dataset": "@parameters('ini_FIRMA_SitioUrl (ini_FIRMA_SitioUrl)')",
-              "table": "767347d5-3d27-4b12-8360-f114d5c51002",
+              "table": "@parameters('ini_FIRMA_ListaSolicitudes (ini_FIRMA_ListaSolicitudes)')",
               "id": "@triggerOutputs()?['body/ID']",
               "item/Title": "@triggerOutputs()?['body/Title']",
               "item/Accion_Fecha": "@utcNow()",
@@ -181,7 +216,7 @@
             },
             "parameters": {
               "dataset": "@parameters('ini_FIRMA_SitioUrl (ini_FIRMA_SitioUrl)')",
-              "table": "41a2b1f3-f830-4b76-9d11-a7d466020d5a",
+              "table": "@parameters('ini_FIRMA_ListaRoles (ini_FIRMA_ListaRoles)')",
               "$filter": "Activo eq 1",
               "$orderby": "Title",
               "$top": 50
@@ -204,7 +239,7 @@
             },
             "parameters": {
               "dataset": "@parameters('ini_FIRMA_SitioUrl (ini_FIRMA_SitioUrl)')",
-              "table": "5b8a0ed7-f8c3-44da-864a-6565621accd4",
+              "table": "@parameters('ini_FIRMA_ListaParametros (ini_FIRMA_ListaParametros)')",
               "$orderby": "Clave",
               "$top": 50
             },
@@ -290,7 +325,7 @@
                 },
                 "parameters": {
                   "dataset": "@parameters('ini_FIRMA_SitioUrl (ini_FIRMA_SitioUrl)')",
-                  "table": "41a2b1f3-f830-4b76-9d11-a7d466020d5a",
+                  "table": "@parameters('ini_FIRMA_ListaRoles (ini_FIRMA_ListaRoles)')",
                   "itemId": "@outputs('Firmante')?['ID']"
                 },
                 "authentication": "@parameters('$authentication')"
@@ -332,7 +367,7 @@
                     },
                     "parameters": {
                       "dataset": "@parameters('ini_FIRMA_SitioUrl (ini_FIRMA_SitioUrl)')",
-                      "table": "41a2b1f3-f830-4b76-9d11-a7d466020d5a",
+                      "table": "@parameters('ini_FIRMA_ListaRoles (ini_FIRMA_ListaRoles)')",
                       "itemId": "@outputs('Firmante')?['ID']",
                       "attachmentId": "@last(body('Imagenes_adjuntas'))?['Id']"
                     },
@@ -468,7 +503,7 @@
                     },
                     "parameters": {
                       "dataset": "@parameters('ini_FIRMA_SitioUrl (ini_FIRMA_SitioUrl)')",
-                      "table": "05d9b67a-a005-4826-ad13-67a622f834aa",
+                      "table": "@parameters('ini_FIRMA_ListaBitacora (ini_FIRMA_ListaBitacora)')",
                       "item/Title": "Aprobado",
                       "item/Solicitud_ID_Num": "@triggerOutputs()?['body/ID']",
                       "item/Codigo": "@triggerOutputs()?['body/Codigo']",
@@ -491,7 +526,7 @@
                     },
                     "parameters": {
                       "dataset": "@parameters('ini_FIRMA_SitioUrl (ini_FIRMA_SitioUrl)')",
-                      "table": "21902b20-1db8-4d91-b493-01372bfd4ee8",
+                      "table": "@parameters('ini_FIRMA_ListaDocumentos (ini_FIRMA_ListaDocumentos)')",
                       "$filter": "Solicitud_ID_Num eq @{triggerOutputs()?['body/ID']} and (Estado_Doc eq 'Pendiente' or Estado_Doc eq 'Error')",
                       "$orderby": "Orden asc",
                       "$top": 50
@@ -566,6 +601,15 @@
                             ]
                           }
                         },
+                        "Textos_doc": {
+                          "type": "Compose",
+                          "inputs": "@if(empty(items('Cada_documento')?['Fecha_Texto']), json('[]'), createArray(addProperty(addProperty(addProperty(addProperty(addProperty(addProperty(json('{}'), 'texto', items('Cada_documento')?['Fecha_Texto']), 'pagina', int(coalesce(items('Cada_documento')?['Fecha_Pagina'], 0))), 'x_pct', float(items('Cada_documento')?['Fecha_X_pct'])), 'y_pct', float(items('Cada_documento')?['Fecha_Y_pct'])), 'lienzo', if(empty(items('Cada_documento')?['Fecha_Lienzo']), null, items('Cada_documento')?['Fecha_Lienzo'])), 'tamano_pt', 10)))",
+                          "runAfter": {
+                            "Posicion_doc": [
+                              "Succeeded"
+                            ]
+                          }
+                        },
                         "Llamar_api_firmar": {
                           "type": "Http",
                           "inputs": {
@@ -592,7 +636,8 @@
                               "sello": {
                                 "texto": "@equals(toUpper(coalesce(first(body('Param_Sello'))?['Valor'],'NO')),'SI')",
                                 "codigo_verificacion": true
-                              }
+                              },
+                              "textos": "@outputs('Textos_doc')"
                             },
                             "retryPolicy": {
                               "type": "exponential",
@@ -613,7 +658,7 @@
                             }
                           },
                           "runAfter": {
-                            "Posicion_doc": [
+                            "Textos_doc": [
                               "Succeeded"
                             ]
                           }
@@ -652,6 +697,12 @@
                                     "boolean",
                                     "null"
                                   ]
+                                },
+                                "textos_mm": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object"
+                                  }
                                 },
                                 "firmante": {
                                   "type": "string"
@@ -758,7 +809,7 @@
                             },
                             "parameters": {
                               "dataset": "@parameters('ini_FIRMA_SitioUrl (ini_FIRMA_SitioUrl)')",
-                              "table": "21902b20-1db8-4d91-b493-01372bfd4ee8",
+                              "table": "@parameters('ini_FIRMA_ListaDocumentos (ini_FIRMA_ListaDocumentos)')",
                               "id": "@items('Cada_documento')?['ID']",
                               "item/Solicitud_ID_Num": "@triggerOutputs()?['body/ID']",
                               "item/Title": "@items('Cada_documento')?['Title']",
@@ -831,13 +882,13 @@
                             },
                             "parameters": {
                               "dataset": "@parameters('ini_FIRMA_SitioUrl (ini_FIRMA_SitioUrl)')",
-                              "table": "05d9b67a-a005-4826-ad13-67a622f834aa",
+                              "table": "@parameters('ini_FIRMA_ListaBitacora (ini_FIRMA_ListaBitacora)')",
                               "item/Title": "Documento firmado",
                               "item/Solicitud_ID_Num": "@triggerOutputs()?['body/ID']",
                               "item/Codigo": "@triggerOutputs()?['body/Codigo']",
                               "item/Evento": "Documento firmado",
                               "item/Actor_Email": "@toLower(coalesce(outputs('Firmante')?['Email'], triggerOutputs()?['body/Editor/Email'], ''))",
-                              "item/Detalle": "@concat(items('Cada_documento')?['Codigo_Doc'], ' · ', outputs('Nombre_firmado'), ' · pág ', string(body('Analizar_respuesta')?['pagina_firmada']), '/', string(body('Analizar_respuesta')?['paginas']), ' · ancla=', string(body('Analizar_respuesta')?['ancla_encontrada']), ' · imagen=', if(greater(length(body('Imagenes_adjuntas')), 0), concat('adjunto:', last(body('Imagenes_adjuntas'))?['DisplayName']), outputs('Imagen_Id')), ' · firma_mm=', string(body('Analizar_respuesta')?['firma_mm']), ' · clic=', string(items('Cada_documento')?['Firma_X_pct']), '/', string(items('Cada_documento')?['Firma_Y_pct']), ' · sha256=', body('Analizar_respuesta')?['sha256'], ' · verif=', body('Analizar_respuesta')?['codigo_verificacion'], ' · ', string(body('Analizar_respuesta')?['duracion_ms']), ' ms', ' · visor=', if(equals(actions('Visor_doc_firmado')?['status'],'Succeeded'), 'ok', 'no disponible'))",
+                              "item/Detalle": "@concat(items('Cada_documento')?['Codigo_Doc'], ' · ', outputs('Nombre_firmado'), ' · pág ', string(body('Analizar_respuesta')?['pagina_firmada']), '/', string(body('Analizar_respuesta')?['paginas']), ' · ancla=', string(body('Analizar_respuesta')?['ancla_encontrada']), ' · imagen=', if(greater(length(body('Imagenes_adjuntas')), 0), concat('adjunto:', last(body('Imagenes_adjuntas'))?['DisplayName']), outputs('Imagen_Id')), ' · firma_mm=', string(body('Analizar_respuesta')?['firma_mm']), ' · clic=', string(items('Cada_documento')?['Firma_X_pct']), '/', string(items('Cada_documento')?['Firma_Y_pct']), ' · fecha=', coalesce(items('Cada_documento')?['Fecha_Texto'], '-'), '@p', string(coalesce(items('Cada_documento')?['Fecha_Pagina'], 0)), ' · textos_mm=', string(body('Analizar_respuesta')?['textos_mm']), ' · sha256=', body('Analizar_respuesta')?['sha256'], ' · verif=', body('Analizar_respuesta')?['codigo_verificacion'], ' · ', string(body('Analizar_respuesta')?['duracion_ms']), ' ms', ' · visor=', if(equals(actions('Visor_doc_firmado')?['status'],'Succeeded'), 'ok', 'no disponible'))",
                               "item/Fecha": "@utcNow()"
                             },
                             "authentication": "@parameters('$authentication')"
@@ -871,7 +922,7 @@
                             },
                             "parameters": {
                               "dataset": "@parameters('ini_FIRMA_SitioUrl (ini_FIRMA_SitioUrl)')",
-                              "table": "21902b20-1db8-4d91-b493-01372bfd4ee8",
+                              "table": "@parameters('ini_FIRMA_ListaDocumentos (ini_FIRMA_ListaDocumentos)')",
                               "id": "@items('Cada_documento')?['ID']",
                               "item/Solicitud_ID_Num": "@triggerOutputs()?['body/ID']",
                               "item/Title": "@items('Cada_documento')?['Title']",
@@ -920,7 +971,7 @@
                             },
                             "parameters": {
                               "dataset": "@parameters('ini_FIRMA_SitioUrl (ini_FIRMA_SitioUrl)')",
-                              "table": "05d9b67a-a005-4826-ad13-67a622f834aa",
+                              "table": "@parameters('ini_FIRMA_ListaBitacora (ini_FIRMA_ListaBitacora)')",
                               "item/Title": "Error al firmar documento",
                               "item/Solicitud_ID_Num": "@triggerOutputs()?['body/ID']",
                               "item/Codigo": "@triggerOutputs()?['body/Codigo']",
@@ -977,7 +1028,7 @@
                     },
                     "parameters": {
                       "dataset": "@parameters('ini_FIRMA_SitioUrl (ini_FIRMA_SitioUrl)')",
-                      "table": "21902b20-1db8-4d91-b493-01372bfd4ee8",
+                      "table": "@parameters('ini_FIRMA_ListaDocumentos (ini_FIRMA_ListaDocumentos)')",
                       "$filter": "Solicitud_ID_Num eq @{triggerOutputs()?['body/ID']} and Orden eq 1",
                       "$top": 1
                     },
@@ -1008,7 +1059,7 @@
                         },
                         "parameters": {
                           "dataset": "@parameters('ini_FIRMA_SitioUrl (ini_FIRMA_SitioUrl)')",
-                          "table": "767347d5-3d27-4b12-8360-f114d5c51002",
+                          "table": "@parameters('ini_FIRMA_ListaSolicitudes (ini_FIRMA_ListaSolicitudes)')",
                           "id": "@triggerOutputs()?['body/ID']",
                           "item/Title": "@triggerOutputs()?['body/Title']",
                           "item/Estado/Value": "Firmado",
@@ -1036,7 +1087,7 @@
                         },
                         "parameters": {
                           "dataset": "@parameters('ini_FIRMA_SitioUrl (ini_FIRMA_SitioUrl)')",
-                          "table": "05d9b67a-a005-4826-ad13-67a622f834aa",
+                          "table": "@parameters('ini_FIRMA_ListaBitacora (ini_FIRMA_ListaBitacora)')",
                           "item/Title": "Firmado",
                           "item/Solicitud_ID_Num": "@triggerOutputs()?['body/ID']",
                           "item/Codigo": "@triggerOutputs()?['body/Codigo']",
@@ -1088,7 +1139,7 @@
                           },
                           "parameters": {
                             "dataset": "@parameters('ini_FIRMA_SitioUrl (ini_FIRMA_SitioUrl)')",
-                            "table": "767347d5-3d27-4b12-8360-f114d5c51002",
+                            "table": "@parameters('ini_FIRMA_ListaSolicitudes (ini_FIRMA_ListaSolicitudes)')",
                             "id": "@triggerOutputs()?['body/ID']",
                             "item/Title": "@triggerOutputs()?['body/Title']",
                             "item/Estado/Value": "Error de firma",
@@ -1109,7 +1160,7 @@
                           },
                           "parameters": {
                             "dataset": "@parameters('ini_FIRMA_SitioUrl (ini_FIRMA_SitioUrl)')",
-                            "table": "05d9b67a-a005-4826-ad13-67a622f834aa",
+                            "table": "@parameters('ini_FIRMA_ListaBitacora (ini_FIRMA_ListaBitacora)')",
                             "item/Title": "Error en F02 Firmar",
                             "item/Solicitud_ID_Num": "@triggerOutputs()?['body/ID']",
                             "item/Codigo": "@triggerOutputs()?['body/Codigo']",
@@ -1174,7 +1225,7 @@
                       },
                       "parameters": {
                         "dataset": "@parameters('ini_FIRMA_SitioUrl (ini_FIRMA_SitioUrl)')",
-                        "table": "767347d5-3d27-4b12-8360-f114d5c51002",
+                        "table": "@parameters('ini_FIRMA_ListaSolicitudes (ini_FIRMA_ListaSolicitudes)')",
                         "id": "@triggerOutputs()?['body/ID']",
                         "item/Title": "@triggerOutputs()?['body/Title']",
                         "item/Estado/Value": "Pendiente de firma",
@@ -1199,7 +1250,7 @@
                       },
                       "parameters": {
                         "dataset": "@parameters('ini_FIRMA_SitioUrl (ini_FIRMA_SitioUrl)')",
-                        "table": "05d9b67a-a005-4826-ad13-67a622f834aa",
+                        "table": "@parameters('ini_FIRMA_ListaBitacora (ini_FIRMA_ListaBitacora)')",
                         "item/Title": "Aprobación no válida",
                         "item/Solicitud_ID_Num": "@triggerOutputs()?['body/ID']",
                         "item/Codigo": "@triggerOutputs()?['body/Codigo']",
@@ -1298,7 +1349,7 @@
                 },
                 "parameters": {
                   "dataset": "@parameters('ini_FIRMA_SitioUrl (ini_FIRMA_SitioUrl)')",
-                  "table": "767347d5-3d27-4b12-8360-f114d5c51002",
+                  "table": "@parameters('ini_FIRMA_ListaSolicitudes (ini_FIRMA_ListaSolicitudes)')",
                   "id": "@triggerOutputs()?['body/ID']",
                   "item/Title": "@triggerOutputs()?['body/Title']",
                   "item/Estado/Value": "Error de firma",
@@ -1323,7 +1374,7 @@
                 },
                 "parameters": {
                   "dataset": "@parameters('ini_FIRMA_SitioUrl (ini_FIRMA_SitioUrl)')",
-                  "table": "05d9b67a-a005-4826-ad13-67a622f834aa",
+                  "table": "@parameters('ini_FIRMA_ListaBitacora (ini_FIRMA_ListaBitacora)')",
                   "item/Title": "Error en F02 Firmar",
                   "item/Solicitud_ID_Num": "@triggerOutputs()?['body/ID']",
                   "item/Codigo": "@triggerOutputs()?['body/Codigo']",
