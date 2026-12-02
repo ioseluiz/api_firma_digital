@@ -1,0 +1,490 @@
+{
+  "nombre": "FIRMA F08 · Archivar firmados",
+  "properties": {
+    "connectionReferences": {
+      "shared_sharepointonline": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "ini_firma_sp"
+        },
+        "api": {
+          "name": "shared_sharepointonline"
+        }
+      },
+      "shared_office365": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "ini_firma_o365"
+        },
+        "api": {
+          "name": "shared_office365"
+        }
+      }
+    },
+    "definition": {
+      "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+      "contentVersion": "1.0.0.0",
+      "parameters": {
+        "$connections": {
+          "defaultValue": {},
+          "type": "Object"
+        },
+        "$authentication": {
+          "defaultValue": {},
+          "type": "SecureObject"
+        },
+        "FIRMA · URL del sitio (ini_FIRMA_SitioUrl)": {
+          "defaultValue": "SIN_CONFIGURAR",
+          "type": "String",
+          "metadata": {
+            "schemaName": "ini_FIRMA_SitioUrl",
+            "description": "Sitio SharePoint de Firma de Documentos"
+          }
+        },
+        "FIRMA · GUID de la biblioteca (ini_FIRMA_BibliotecaId)": {
+          "defaultValue": "SIN_CONFIGURAR",
+          "type": "String",
+          "metadata": {
+            "schemaName": "ini_FIRMA_BibliotecaId",
+            "description": "GUID de FIRMA_Documentos (para crear carpetas)"
+          }
+        },
+        "FIRMA · Modo prueba (ini_FIRMA_ModoPrueba)": {
+          "defaultValue": "SIN_CONFIGURAR",
+          "type": "String",
+          "metadata": {
+            "schemaName": "ini_FIRMA_ModoPrueba",
+            "description": "SI = todo correo va a soporte"
+          }
+        },
+        "FIRMA · Correo de soporte (ini_FIRMA_CorreoSoporte)": {
+          "defaultValue": "SIN_CONFIGURAR",
+          "type": "String",
+          "metadata": {
+            "schemaName": "ini_FIRMA_CorreoSoporte",
+            "description": "Errores y modo prueba (separar con ;)"
+          }
+        },
+        "FIRMA · Lista FIRMA_Solicitudes (GUID) (ini_FIRMA_ListaSolicitudes)": {
+          "defaultValue": "SIN_CONFIGURAR",
+          "type": "String",
+          "metadata": {
+            "schemaName": "ini_FIRMA_ListaSolicitudes",
+            "description": "Plan_Firma_INI"
+          }
+        },
+        "FIRMA · Lista FIRMA_Solicitud_Documentos (GUID) (ini_FIRMA_ListaDocumentos)": {
+          "defaultValue": "SIN_CONFIGURAR",
+          "type": "String",
+          "metadata": {
+            "schemaName": "ini_FIRMA_ListaDocumentos",
+            "description": "Plan_Firma_INI"
+          }
+        },
+        "FIRMA · Lista FIRMA_Bitacora (GUID) (ini_FIRMA_ListaBitacora)": {
+          "defaultValue": "SIN_CONFIGURAR",
+          "type": "String",
+          "metadata": {
+            "schemaName": "ini_FIRMA_ListaBitacora",
+            "description": "Plan_Firma_INI"
+          }
+        }
+      },
+      "triggers": {
+        "Al_firmarse_documento": {
+          "recurrence": {
+            "interval": 5,
+            "frequency": "Minute"
+          },
+          "splitOn": "@triggerOutputs()?['body/value']",
+          "metadata": {
+            "operationMetadataId": "30480efe-08ca-4dcc-bdee-494d7365853e"
+          },
+          "type": "OpenApiConnection",
+          "inputs": {
+            "host": {
+              "connectionName": "shared_sharepointonline",
+              "operationId": "GetOnUpdatedItems",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+            },
+            "parameters": {
+              "dataset": "@parameters('FIRMA · URL del sitio (ini_FIRMA_SitioUrl)')",
+              "table": "@parameters('FIRMA · Lista FIRMA_Solicitud_Documentos (GUID) (ini_FIRMA_ListaDocumentos)')"
+            },
+            "authentication": "@parameters('$authentication')"
+          },
+          "conditions": [
+            {
+              "expression": "@and(equals(triggerOutputs()?['body/Estado_Doc/Value'],'Firmado'), empty(coalesce(triggerOutputs()?['body/Archivo_Url'],'')), not(empty(coalesce(triggerOutputs()?['body/Url_Firmado'],''))))"
+            }
+          ],
+          "runtimeConfiguration": {
+            "concurrency": {
+              "runs": 1
+            }
+          }
+        }
+      },
+      "actions": {
+        "Try": {
+          "actions": {
+            "Leer_solicitud": {
+              "runAfter": {},
+              "metadata": {
+                "operationMetadataId": "ba92d2f9-1bb9-4619-822e-4da19a62f06b"
+              },
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "connectionName": "shared_sharepointonline",
+                  "operationId": "GetItem",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                },
+                "parameters": {
+                  "dataset": "@parameters('FIRMA · URL del sitio (ini_FIRMA_SitioUrl)')",
+                  "table": "@parameters('FIRMA · Lista FIRMA_Solicitudes (GUID) (ini_FIRMA_ListaSolicitudes)')",
+                  "id": "@triggerOutputs()?['body/Solicitud_ID_Num']"
+                },
+                "authentication": "@parameters('$authentication')"
+              }
+            },
+            "Tipo": {
+              "runAfter": {
+                "Leer_solicitud": [
+                  "Succeeded"
+                ]
+              },
+              "metadata": {
+                "operationMetadataId": "5a664032-6f79-47aa-9948-23f6cfaa7047"
+              },
+              "type": "Compose",
+              "inputs": "@coalesce(body('Leer_solicitud')?['Tipo_Documento']?['Value'],'Otro')"
+            },
+            "Mapa_carpetas": {
+              "runAfter": {
+                "Tipo": [
+                  "Succeeded"
+                ]
+              },
+              "metadata": {
+                "operationMetadataId": "3c61cf19-694f-4831-92b9-0355e62011a3"
+              },
+              "type": "Compose",
+              "inputs": {
+                "Memorando": "Memorandos firmados",
+                "Informe": "Informes firmados",
+                "Estimado": "Estimados firmados",
+                "Formulario": "Formularios firmados",
+                "Cartas": "Cartas firmadas",
+                "Otro": "Otros documentos firmados"
+              }
+            },
+            "Carpeta_tipo": {
+              "runAfter": {
+                "Mapa_carpetas": [
+                  "Succeeded"
+                ]
+              },
+              "metadata": {
+                "operationMetadataId": "bba7f86f-5629-4bc8-a925-72ce73ecbaf7"
+              },
+              "type": "Compose",
+              "inputs": "@coalesce(outputs('Mapa_carpetas')?[outputs('Tipo')], concat(outputs('Tipo'),' firmados'))"
+            },
+            "Fecha_local": {
+              "runAfter": {
+                "Carpeta_tipo": [
+                  "Succeeded"
+                ]
+              },
+              "metadata": {
+                "operationMetadataId": "c810a6cd-eaf7-4803-9a9d-017f394cfb3e"
+              },
+              "type": "Compose",
+              "inputs": "@convertFromUtc(coalesce(triggerOutputs()?['body/Fecha_Firma'], utcNow()),'SA Pacific Standard Time')"
+            },
+            "Carpeta_mes": {
+              "runAfter": {
+                "Fecha_local": [
+                  "Succeeded"
+                ]
+              },
+              "metadata": {
+                "operationMetadataId": "bde3ab3d-dca9-4112-8c8c-9cb20286fe86"
+              },
+              "type": "Compose",
+              "inputs": "@concat(formatDateTime(outputs('Fecha_local'),'yyyy-MM'),' ',createArray('Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre')[sub(int(formatDateTime(outputs('Fecha_local'),'MM')),1)])"
+            },
+            "Ruta": {
+              "runAfter": {
+                "Carpeta_mes": [
+                  "Succeeded"
+                ]
+              },
+              "metadata": {
+                "operationMetadataId": "a98d9345-b6d3-4b58-adfa-2bf586ce1fb3"
+              },
+              "type": "Compose",
+              "inputs": "@concat('Firmados/',outputs('Carpeta_tipo'),'/',outputs('Carpeta_mes'))"
+            },
+            "Nombre": {
+              "runAfter": {
+                "Ruta": [
+                  "Succeeded"
+                ]
+              },
+              "metadata": {
+                "operationMetadataId": "941df2dc-c559-4fc0-91fb-7e8b13052176"
+              },
+              "type": "Compose",
+              "inputs": "@concat(coalesce(triggerOutputs()?['body/Codigo_Doc'],triggerOutputs()?['body/Codigo']),' - ',if(endsWith(toLower(coalesce(triggerOutputs()?['body/Title'],'documento.pdf')),'.pdf'), substring(coalesce(triggerOutputs()?['body/Title'],'documento.pdf'),0,sub(length(coalesce(triggerOutputs()?['body/Title'],'documento.pdf')),4)), coalesce(triggerOutputs()?['body/Title'],'documento.pdf')),'.pdf')"
+            },
+            "Leer_firmado": {
+              "runAfter": {
+                "Nombre": [
+                  "Succeeded"
+                ]
+              },
+              "metadata": {
+                "operationMetadataId": "e35c3d21-bb2f-45e1-9810-100c8b3ec30e"
+              },
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "connectionName": "shared_sharepointonline",
+                  "operationId": "GetFileContentByPath",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                },
+                "parameters": {
+                  "dataset": "@parameters('FIRMA · URL del sitio (ini_FIRMA_SitioUrl)')",
+                  "path": "@replace(triggerOutputs()?['body/Url_Firmado'], parameters('FIRMA · URL del sitio (ini_FIRMA_SitioUrl)'), '')",
+                  "inferContentType": true
+                },
+                "authentication": "@parameters('$authentication')"
+              }
+            },
+            "Crear_carpeta_archivo": {
+              "runAfter": {
+                "Leer_firmado": [
+                  "Succeeded"
+                ]
+              },
+              "metadata": {
+                "operationMetadataId": "cba16530-1c54-4b12-b85e-d648a443d977"
+              },
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "connectionName": "shared_sharepointonline",
+                  "operationId": "CreateNewFolder",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                },
+                "parameters": {
+                  "dataset": "@parameters('FIRMA · URL del sitio (ini_FIRMA_SitioUrl)')",
+                  "table": "@parameters('FIRMA · GUID de la biblioteca (ini_FIRMA_BibliotecaId)')",
+                  "parameters/path": "@outputs('Ruta')"
+                },
+                "authentication": "@parameters('$authentication')"
+              }
+            },
+            "Copiar_archivo": {
+              "runAfter": {
+                "Crear_carpeta_archivo": [
+                  "Succeeded",
+                  "Failed"
+                ]
+              },
+              "metadata": {
+                "operationMetadataId": "df343169-2f91-42c1-92c4-48e3265fd156"
+              },
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "connectionName": "shared_sharepointonline",
+                  "operationId": "CreateFile",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                },
+                "parameters": {
+                  "dataset": "@parameters('FIRMA · URL del sitio (ini_FIRMA_SitioUrl)')",
+                  "folderPath": "@concat('/FIRMA_Documentos/',outputs('Ruta'))",
+                  "name": "@outputs('Nombre')",
+                  "body": "@body('Leer_firmado')"
+                },
+                "authentication": "@parameters('$authentication')"
+              }
+            },
+            "Propiedades_archivo": {
+              "runAfter": {
+                "Copiar_archivo": [
+                  "Succeeded"
+                ]
+              },
+              "metadata": {
+                "operationMetadataId": "67e9bce1-8924-4dab-93f3-24f7a9ac1133"
+              },
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "connectionName": "shared_sharepointonline",
+                  "operationId": "PatchFileItem",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                },
+                "parameters": {
+                  "dataset": "@parameters('FIRMA · URL del sitio (ini_FIRMA_SitioUrl)')",
+                  "table": "@parameters('FIRMA · GUID de la biblioteca (ini_FIRMA_BibliotecaId)')",
+                  "id": "@body('Copiar_archivo')?['ItemId']",
+                  "item/Solicitud_ID_Num": "@triggerOutputs()?['body/Solicitud_ID_Num']",
+                  "item/Codigo": "@triggerOutputs()?['body/Codigo']",
+                  "item/Tipo_Archivo/Value": "Firmado"
+                },
+                "authentication": "@parameters('$authentication')"
+              }
+            },
+            "Url_archivo": {
+              "runAfter": {
+                "Propiedades_archivo": [
+                  "Succeeded"
+                ]
+              },
+              "metadata": {
+                "operationMetadataId": "a48f91b4-f595-4390-9e05-1b591c8125bf"
+              },
+              "type": "Compose",
+              "inputs": "@concat(parameters('FIRMA · URL del sitio (ini_FIRMA_SitioUrl)'),'/FIRMA_Documentos/',outputs('Ruta'),'/',outputs('Nombre'))"
+            },
+            "Marcar_fila": {
+              "runAfter": {
+                "Url_archivo": [
+                  "Succeeded"
+                ]
+              },
+              "metadata": {
+                "operationMetadataId": "8a4aea6d-4c5d-4c37-9fe7-ccfb52123743"
+              },
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "connectionName": "shared_sharepointonline",
+                  "operationId": "PatchItem",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                },
+                "parameters": {
+                  "dataset": "@parameters('FIRMA · URL del sitio (ini_FIRMA_SitioUrl)')",
+                  "table": "@parameters('FIRMA · Lista FIRMA_Solicitud_Documentos (GUID) (ini_FIRMA_ListaDocumentos)')",
+                  "id": "@triggerOutputs()?['body/ID']",
+                  "item/Title": "@triggerOutputs()?['body/Title']",
+                  "item/Solicitud_ID_Num": "@triggerOutputs()?['body/Solicitud_ID_Num']",
+                  "item/Archivo_Url": "@outputs('Url_archivo')"
+                },
+                "authentication": "@parameters('$authentication')"
+              }
+            },
+            "Bitacora_archivado": {
+              "runAfter": {
+                "Marcar_fila": [
+                  "Succeeded"
+                ]
+              },
+              "metadata": {
+                "operationMetadataId": "05e62263-33e6-4e3a-8781-04a8ff1b0606"
+              },
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "connectionName": "shared_sharepointonline",
+                  "operationId": "PostItem",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                },
+                "parameters": {
+                  "dataset": "@parameters('FIRMA · URL del sitio (ini_FIRMA_SitioUrl)')",
+                  "table": "@parameters('FIRMA · Lista FIRMA_Bitacora (GUID) (ini_FIRMA_ListaBitacora)')",
+                  "item/Title": "Archivado",
+                  "item/Solicitud_ID_Num": "@triggerOutputs()?['body/Solicitud_ID_Num']",
+                  "item/Codigo": "@triggerOutputs()?['body/Codigo']",
+                  "item/Evento": "Archivado",
+                  "item/Actor_Email": "@{coalesce(triggerOutputs()?['body/Editor/Email'],'')}",
+                  "item/Detalle": "@{concat('Documento ',coalesce(triggerOutputs()?['body/Codigo_Doc'],''),' copiado a ',outputs('Ruta'),'/',outputs('Nombre'))}",
+                  "item/Fecha": "@utcNow()"
+                },
+                "authentication": "@parameters('$authentication')"
+              }
+            }
+          },
+          "runAfter": {},
+          "metadata": {
+            "operationMetadataId": "093217fc-4e71-4664-91c5-0bcda649ccf4"
+          },
+          "type": "Scope"
+        },
+        "Catch": {
+          "actions": {
+            "Bitacora_error": {
+              "runAfter": {},
+              "metadata": {
+                "operationMetadataId": "0958cf80-2d97-44a7-bfb2-eca4eccd3963"
+              },
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "connectionName": "shared_sharepointonline",
+                  "operationId": "PostItem",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                },
+                "parameters": {
+                  "dataset": "@parameters('FIRMA · URL del sitio (ini_FIRMA_SitioUrl)')",
+                  "table": "@parameters('FIRMA · Lista FIRMA_Bitacora (GUID) (ini_FIRMA_ListaBitacora)')",
+                  "item/Title": "Error al archivar",
+                  "item/Solicitud_ID_Num": "@triggerOutputs()?['body/Solicitud_ID_Num']",
+                  "item/Codigo": "@triggerOutputs()?['body/Codigo']",
+                  "item/Evento": "Error al archivar",
+                  "item/Actor_Email": "@{coalesce(triggerOutputs()?['body/Editor/Email'],'')}",
+                  "item/Detalle": "@{concat('No se pudo copiar el documento ',coalesce(triggerOutputs()?['body/Codigo_Doc'],''),' a la carpeta de firmados. La firma sí quedó hecha. Ejecución: ',workflow()?['run']?['name'])}",
+                  "item/Fecha": "@utcNow()"
+                },
+                "authentication": "@parameters('$authentication')"
+              }
+            },
+            "Correo_soporte": {
+              "runAfter": {
+                "Bitacora_error": [
+                  "Succeeded",
+                  "Failed"
+                ]
+              },
+              "metadata": {
+                "operationMetadataId": "6a88670d-b4bd-42b2-9c5b-57631af666eb"
+              },
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "connectionName": "shared_office365",
+                  "operationId": "SendEmailV2",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+                },
+                "parameters": {
+                  "emailMessage/To": "@parameters('FIRMA · Correo de soporte (ini_FIRMA_CorreoSoporte)')",
+                  "emailMessage/Subject": "@{concat(if(equals(parameters('FIRMA · Modo prueba (ini_FIRMA_ModoPrueba)'),'SI'),'[PRUEBA] ',''),'F08 · Error al archivar ',coalesce(triggerOutputs()?['body/Codigo_Doc'],''))}",
+                  "emailMessage/Body": "<div style=\"font-family:Segoe UI,Arial,sans-serif;font-size:14px;color:#1f2937;max-width:640px\">\n<div style=\"background:#00539B;color:#fff;padding:14px 18px;font-size:16px;font-weight:600\">No se pudo archivar un documento firmado</div>\n<div style=\"padding:16px 18px;border:1px solid #d6dde6;border-top:0\">\n<p style=\"margin:0 0 12px\">El documento quedó firmado en la carpeta de su solicitud, pero F08 no pudo copiarlo a la carpeta de firmados.</p>\n<table style=\"border-collapse:collapse;width:100%\"><tr><td style=\"padding:6px 8px;background:#f3f6f9;width:170px;font-weight:600\">Código</td><td style=\"padding:6px 8px\">@{triggerOutputs()?['body/Codigo_Doc']}</td></tr><tr><td style=\"padding:6px 8px;background:#f3f6f9;width:170px;font-weight:600\">Documento</td><td style=\"padding:6px 8px\">@{triggerOutputs()?['body/Title']}</td></tr><tr><td style=\"padding:6px 8px;background:#f3f6f9;width:170px;font-weight:600\">Firmado en</td><td style=\"padding:6px 8px\">@{triggerOutputs()?['body/Url_Firmado']}</td></tr><tr><td style=\"padding:6px 8px;background:#f3f6f9;width:170px;font-weight:600\">Ejecución</td><td style=\"padding:6px 8px\">@{workflow()?['run']?['name']}</td></tr></table>\n\n<p style=\"margin:16px 0 0;color:#6b7280;font-size:12px\">Firma de Documentos · INI. Correo automático, no responder.</p>\n</div></div>",
+                  "emailMessage/Importance": "High"
+                },
+                "authentication": "@parameters('$authentication')"
+              }
+            }
+          },
+          "runAfter": {
+            "Try": [
+              "Failed",
+              "TimedOut"
+            ]
+          },
+          "metadata": {
+            "operationMetadataId": "e769c726-3b81-45c4-9ffb-f8d69f4ae62e"
+          },
+          "type": "Scope"
+        }
+      }
+    },
+    "templateName": ""
+  },
+  "schemaVersion": "1.0.0.0"
+}
