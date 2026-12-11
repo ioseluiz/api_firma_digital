@@ -17,6 +17,7 @@ inicial de un flujo nuevo; si alguien lo hace, `subir_flujo.py` lo muestra en el
 | `comun.py` | Helpers compartidos (acciones, correos HTML, constantes de lista) que usan `generar_f01/f02/f07.py` |
 | `validar_parametros.py` | Valida acciones contra el swagger real del conector (`pac connectivity`) y la coherencia interna |
 | `subir_flujo.py` | Respaldo + diff + comprobaciones + PATCH de `clientdata`; `--crear` para un flujo nuevo, `--exportar` para bajar el clientdata vivo (el `%` del `--help` ya va escapado como `%%` para Python 3.14) |
+| (nota) | `ini_FIRMA_AppUrl` la usan **solo los flujos** (F02, F07). La app lee su URL de `FIRMA_Parametros.App_Url` (2026-12-11); mantener las dos iguales por ambiente |
 | `variables_entorno.py` | Lista, define y fija valores de las variables `ini_FIRMA_*` |
 | `fetch/*.xml` | Consultas para `pac org fetch --xmlFile` (flujos, referencias de conexión, variables, ejecuciones) |
 | `swagger/`, `respaldo/` | Caché del swagger y respaldos del clientdata vivo (gitignored) |
