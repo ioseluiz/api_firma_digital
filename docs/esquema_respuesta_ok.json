@@ -35,6 +35,12 @@
         "type": "object"
       }
     },
+    "firmas_mm": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
     "firmante": {
       "type": "string"
     },

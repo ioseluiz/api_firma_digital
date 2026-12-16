@@ -32,7 +32,8 @@ from pydantic import ValidationError
 
 from firma import VERSION
 from firma.errores import ErrorFirma, PdfDemasiadoGrande, PdfInvalido, PeticionInvalida, VisorNoEncontrado
-from firma.estampar import PT_POR_MM, TEXTO_SELLO_POR_DEFECTO, ParametrosEstampado, TextoParams, estampar, rect_pagina_en_lienzo
+from firma.estampar import (PT_POR_MM, TEXTO_SELLO_POR_DEFECTO, FirmaParams, ParametrosEstampado, TextoParams, estampar,
+                            rect_pagina_en_lienzo)
 from firma.imagenes import OrigenImagenes, origen_desde_entorno
 from firma.modelos import (
     lienzo_a_tupla,
@@ -469,6 +470,10 @@ def firmar(req: func.HttpRequest) -> func.HttpResponse:
                             lienzo=lienzo_a_tupla(t.lienzo), tamano_pt=t.tamano_pt)
                 for t in peticion.textos
             ),
+            firmas=tuple(
+                FirmaParams(pagina=f.pagina, x_pct=f.x_pct, y_pct=f.y_pct, lienzo=lienzo_a_tupla(f.lienzo), ancho_mm=f.ancho_mm)
+                for f in peticion.firmas
+            ),
         )
         resultado = estampar(pdf, imagen, params)
 
@@ -488,15 +493,17 @@ def firmar(req: func.HttpRequest) -> func.HttpResponse:
                 "alto": round((resultado.rect_firma[3] - resultado.rect_firma[1]) / PT_POR_MM, 1),
             },
             textos_mm=list(resultado.textos_mm),
+            firmas_mm=list(resultado.firmas_mm),
             firmante=peticion.firmante.nombre,
             fecha_firma=peticion.fecha_firma,
             duracion_ms=duracion_ms,
         )
         # Nunca se registra el contenido ni el nombre del documento.
         log.info(
-            "firmar ok codigo=%s solicitud=%s bytes_in=%d bytes_out=%d paginas=%d pagina=%d ancla=%s ms=%d corr=%s",
+            "firmar ok codigo=%s solicitud=%s bytes_in=%d bytes_out=%d paginas=%d pagina=%d firmas=%d textos=%d ancla=%s ms=%d corr=%s",
             peticion.codigo, peticion.solicitud_id, len(pdf), len(resultado.pdf), resultado.paginas,
-            resultado.pagina_firmada, resultado.ancla_encontrada, duracion_ms, correlation_id,
+            resultado.pagina_firmada, max(1, len(resultado.firmas_mm)), len(resultado.textos_mm), resultado.ancla_encontrada,
+            duracion_ms, correlation_id,
         )
         if "application/pdf" in (req.headers.get("Accept") or ""):
             # Para pruebas manuales (Postman "Send and Download", curl -o): el PDF como archivo,

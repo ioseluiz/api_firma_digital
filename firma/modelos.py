@@ -99,6 +99,17 @@ class Posicion(BaseModel):
     )
 
 
+class FirmaPosicionada(BaseModel):
+    """Una firma más (misma imagen) en el punto que marcó el gerente, en cualquier página. Desde 0.7.0: el gerente puede
+    firmar varias páginas del mismo documento (una por página); si `firmas` trae elementos, mandan sobre `posicion`."""
+
+    pagina: int = Field(default=0, ge=0, description="0 = última página; n = página n (base 1)")
+    x_pct: float = Field(ge=0, le=100, description="Centro de la firma como % del ancho (desde la izquierda)")
+    y_pct: float = Field(ge=0, le=100, description="Centro de la firma como % del alto (desde arriba)")
+    lienzo: Optional[str] = Field(default=None, pattern=r"^[1-9]\d{0,4}x[1-9]\d{0,4}$", description="Como en posicion.lienzo: si viene, x_pct/y_pct son % de ese lienzo")
+    ancho_mm: float = Field(default=50.0, gt=0, le=200)
+
+
 class TextoPosicionado(BaseModel):
     """Un texto corto (p. ej. la fecha) estampado en el punto que marcó el gerente, en cualquier página."""
 
@@ -124,8 +135,9 @@ class FirmaRequest(BaseModel):
     firmante: Firmante
     fecha_firma: str = Field(description="Hora local de Panamá en ISO 8601, p. ej. 2026-11-18T14:05:12")
     posicion: Posicion = Field(default_factory=Posicion)
+    firmas: list[FirmaPosicionada] = Field(default_factory=list, max_length=100, description="Desde 0.7.0: varias firmas (una por página marcada). Si trae elementos, mandan sobre posicion; vacío = una firma según posicion")
     sello: Sello = Field(default_factory=Sello)
-    textos: list[TextoPosicionado] = Field(default_factory=list, max_length=5, description="Textos a estampar en puntos marcados (p. ej. la fecha). Vacío = ninguno")
+    textos: list[TextoPosicionado] = Field(default_factory=list, max_length=100, description="Textos a estampar en puntos marcados (p. ej. la fecha, una por página). Vacío = ninguno")
 
     @field_validator("pdf_base64", mode="before")
     @classmethod
@@ -154,7 +166,8 @@ class FirmaResponse(BaseModel):
     paginas: int
     pagina_firmada: int
     ancla_encontrada: Optional[bool] = Field(default=None, description="null si no se pidió ancla")
-    firma_mm: Optional[dict[str, float]] = Field(default=None, description="Dónde quedó la imagen en la página firmada: x, y (esquina superior izquierda, desde arriba a la izquierda), ancho, alto, en mm")
+    firma_mm: Optional[dict[str, float]] = Field(default=None, description="Dónde quedó la imagen en la página firmada (la primera, si hay varias): x, y (esquina superior izquierda, desde arriba a la izquierda), ancho, alto, en mm")
+    firmas_mm: list[dict[str, float]] = Field(default_factory=list, description="Desde 0.7.0: una por firma estampada, en el orden de la petición: pagina, x, y (esquina superior izquierda), ancho, alto, en mm. Vacía si se firmó con posicion")
     textos_mm: list[dict[str, float]] = Field(default_factory=list, description="Uno por texto estampado, en el orden de la petición: pagina, x, y (esquina superior izquierda), ancho, alto, en mm")
     firmante: str
     fecha_firma: str

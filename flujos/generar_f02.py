@@ -97,8 +97,11 @@ def construir() -> dict:
             },
             "fecha_firma": "@outputs('Fecha_firma_local')",
             "posicion": "@outputs('Posicion_doc')",
+            # Desde 2026-12-16 (API 0.7.0): la app guarda en la fila hija la lista de marcas por página en Firmas_JSON /
+            # Fechas_JSON con la forma exacta del API. Si vienen, mandan; si no (filas antiguas), posicion/Textos_doc.
+            "firmas": f"@if(empty({DOC}?['Firmas_JSON']), json('[]'), json({DOC}?['Firmas_JSON']))",
             "sello": {"texto": "@equals(toUpper(coalesce(first(body('Param_Sello'))?['Valor'],'NO')),'SI')", "codigo_verificacion": True},
-            "textos": "@outputs('Textos_doc')",
+            "textos": f"@if(empty({DOC}?['Fechas_JSON']), outputs('Textos_doc'), json({DOC}?['Fechas_JSON']))",
         }, ok("Textos_doc"),
             retry={"type": "exponential", "count": 4, "interval": "PT20S", "minimumInterval": "PT20S", "maximumInterval": "PT5M"},
             timeout="PT2M"),
@@ -147,6 +150,7 @@ def construir() -> dict:
             f"' · clic=', string({DOC}?['Firma_X_pct']), '/', string({DOC}?['Firma_Y_pct']), "
     f"' · fecha=', coalesce({DOC}?['Fecha_Texto'], '-'), '@p', string(coalesce({DOC}?['Fecha_Pagina'], 0)), "
     "' · textos_mm=', string(body('Analizar_respuesta')?['textos_mm']), "
+    "' · firmas_mm=', string(body('Analizar_respuesta')?['firmas_mm']), "
             "' · sha256=', body('Analizar_respuesta')?['sha256'], "
             "' · verif=', body('Analizar_respuesta')?['codigo_verificacion'], ' · ', string(body('Analizar_respuesta')?['duracion_ms']), ' ms', "
             "' · visor=', if(equals(actions('Visor_doc_firmado')?['status'],'Succeeded'), 'ok', 'no disponible'))",

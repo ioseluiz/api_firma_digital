@@ -336,3 +336,69 @@ def test_modelo_posicion_valida_lienzo():
     assert lienzo_a_tupla(None) is None and Posicion().lienzo is None
     with _pt.raises(Exception):
         Posicion(lienzo="880 x 640")
+
+
+# --- Varias firmas por documento (0.7.0): una por página marcada ---------------------------------------------------
+
+def test_firmas_multiples_una_por_pagina(pdf_50_paginas, imagen_firma, fecha):
+    from firma.estampar import FirmaParams
+
+    firmas = (FirmaParams(pagina=1, x_pct=50, y_pct=90), FirmaParams(pagina=2, x_pct=30, y_pct=80, ancho_mm=40),
+              FirmaParams(pagina=4, x_pct=70, y_pct=20, lienzo=(880.0, 600.0)))
+    r = estampar(pdf_50_paginas, imagen_firma, params(fecha_firma=fecha, firmas=firmas))
+    doc = abrir(r.pdf)
+    assert [len(doc[i].get_images()) for i in range(5)] == [1, 1, 0, 1, 0], "imagen en p1, p2 y p4; ninguna en p3 ni p5"
+    assert all(len(doc[i].get_images()) == 0 for i in range(5, 50))
+    assert r.pagina_firmada == 1 and r.ancla_encontrada is None
+    assert [m["pagina"] for m in r.firmas_mm] == [1, 2, 4]
+    assert r.firmas_mm[1]["ancho"] == 40.0 and r.firmas_mm[0]["ancho"] == 50.0
+    page = doc[1]
+    m = r.firmas_mm[1]
+    cx = (m["x"] + m["ancho"] / 2) * PT_POR_MM
+    cy = (m["y"] + m["alto"] / 2) * PT_POR_MM
+    assert abs(cx - page.rect.width * 0.30) < 1 and abs(cy - page.rect.height * 0.80) < 1
+    # rect_firma / firma_mm describen la primera firma (centrada al 50 % de la página 1)
+    assert abs((r.rect_firma[0] + r.rect_firma[2]) / 2 - doc[0].rect.width * 0.50) < 1
+
+
+def test_firmas_vacias_usa_posicion_como_siempre(pdf_con_ancla, imagen_firma, fecha):
+    r = estampar(pdf_con_ancla, imagen_firma, params(fecha_firma=fecha, firmas=()))
+    assert r.pagina_firmada == 3 and r.firmas_mm == ()
+
+
+def test_firmas_pagina_cero_es_la_ultima_y_fuera_de_rango_falla(pdf_con_ancla, imagen_firma, fecha):
+    from firma.estampar import FirmaParams
+
+    r = estampar(pdf_con_ancla, imagen_firma, params(fecha_firma=fecha, firmas=(FirmaParams(pagina=0, x_pct=50, y_pct=50),)))
+    assert r.firmas_mm[0]["pagina"] == 3 and r.pagina_firmada == 3
+    with pytest.raises(PaginaFueraDeRango):
+        estampar(pdf_con_ancla, imagen_firma, params(fecha_firma=fecha, firmas=(FirmaParams(pagina=9, x_pct=50, y_pct=50),)))
+
+
+def test_firmas_con_sello_junto_a_la_primera_y_borde_dentro(pdf_con_ancla, imagen_firma, fecha):
+    from firma.estampar import FirmaParams
+
+    firmas = (FirmaParams(pagina=2, x_pct=100, y_pct=100), FirmaParams(pagina=3, x_pct=0, y_pct=0))
+    r = estampar(pdf_con_ancla, imagen_firma, con_sello(fecha_firma=fecha, firmas=firmas))
+    doc = abrir(r.pdf)
+    assert "Firmado electrónicamente" in doc[1].get_text() and "Firmado electrónicamente" not in doc[2].get_text()
+    for m, page in zip(r.firmas_mm, (doc[1], doc[2])):
+        assert m["x"] >= 0 and m["y"] >= 0
+        assert (m["x"] + m["ancho"]) * PT_POR_MM <= page.rect.width + 0.5
+        assert (m["y"] + m["alto"]) * PT_POR_MM <= page.rect.height + 0.5
+
+
+def test_modelo_firma_posicionada_valida_campos():
+    import pytest as _pt
+
+    from firma.modelos import FirmaPosicionada, FirmaRequest
+
+    f = FirmaPosicionada(x_pct=10, y_pct=20)
+    assert f.pagina == 0 and f.ancho_mm == 50.0 and f.lienzo is None
+    with _pt.raises(Exception):
+        FirmaPosicionada(x_pct=10)                      # y_pct obligatorio
+    with _pt.raises(Exception):
+        FirmaPosicionada(x_pct=10, y_pct=20, ancho_mm=500)
+    assert "firmas" in FirmaRequest.model_fields
+    assert FirmaRequest.model_fields["firmas"].metadata[0].max_length == 100
+    assert FirmaRequest.model_fields["textos"].metadata[0].max_length == 100

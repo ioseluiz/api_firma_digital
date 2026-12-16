@@ -633,11 +633,12 @@
                               },
                               "fecha_firma": "@outputs('Fecha_firma_local')",
                               "posicion": "@outputs('Posicion_doc')",
+                              "firmas": "@if(empty(items('Cada_documento')?['Firmas_JSON']), json('[]'), json(items('Cada_documento')?['Firmas_JSON']))",
                               "sello": {
                                 "texto": "@equals(toUpper(coalesce(first(body('Param_Sello'))?['Valor'],'NO')),'SI')",
                                 "codigo_verificacion": true
                               },
-                              "textos": "@outputs('Textos_doc')"
+                              "textos": "@if(empty(items('Cada_documento')?['Fechas_JSON']), outputs('Textos_doc'), json(items('Cada_documento')?['Fechas_JSON']))"
                             },
                             "retryPolicy": {
                               "type": "exponential",
@@ -699,6 +700,12 @@
                                   ]
                                 },
                                 "textos_mm": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object"
+                                  }
+                                },
+                                "firmas_mm": {
                                   "type": "array",
                                   "items": {
                                     "type": "object"
@@ -888,7 +895,7 @@
                               "item/Codigo": "@triggerOutputs()?['body/Codigo']",
                               "item/Evento": "Documento firmado",
                               "item/Actor_Email": "@toLower(coalesce(outputs('Firmante')?['Email'], triggerOutputs()?['body/Editor/Email'], ''))",
-                              "item/Detalle": "@concat(items('Cada_documento')?['Codigo_Doc'], ' · ', outputs('Nombre_firmado'), ' · pág ', string(body('Analizar_respuesta')?['pagina_firmada']), '/', string(body('Analizar_respuesta')?['paginas']), ' · ancla=', string(body('Analizar_respuesta')?['ancla_encontrada']), ' · imagen=', if(greater(length(body('Imagenes_adjuntas')), 0), concat('adjunto:', last(body('Imagenes_adjuntas'))?['DisplayName']), outputs('Imagen_Id')), ' · firma_mm=', string(body('Analizar_respuesta')?['firma_mm']), ' · clic=', string(items('Cada_documento')?['Firma_X_pct']), '/', string(items('Cada_documento')?['Firma_Y_pct']), ' · fecha=', coalesce(items('Cada_documento')?['Fecha_Texto'], '-'), '@p', string(coalesce(items('Cada_documento')?['Fecha_Pagina'], 0)), ' · textos_mm=', string(body('Analizar_respuesta')?['textos_mm']), ' · sha256=', body('Analizar_respuesta')?['sha256'], ' · verif=', body('Analizar_respuesta')?['codigo_verificacion'], ' · ', string(body('Analizar_respuesta')?['duracion_ms']), ' ms', ' · visor=', if(equals(actions('Visor_doc_firmado')?['status'],'Succeeded'), 'ok', 'no disponible'))",
+                              "item/Detalle": "@concat(items('Cada_documento')?['Codigo_Doc'], ' · ', outputs('Nombre_firmado'), ' · pág ', string(body('Analizar_respuesta')?['pagina_firmada']), '/', string(body('Analizar_respuesta')?['paginas']), ' · ancla=', string(body('Analizar_respuesta')?['ancla_encontrada']), ' · imagen=', if(greater(length(body('Imagenes_adjuntas')), 0), concat('adjunto:', last(body('Imagenes_adjuntas'))?['DisplayName']), outputs('Imagen_Id')), ' · firma_mm=', string(body('Analizar_respuesta')?['firma_mm']), ' · clic=', string(items('Cada_documento')?['Firma_X_pct']), '/', string(items('Cada_documento')?['Firma_Y_pct']), ' · fecha=', coalesce(items('Cada_documento')?['Fecha_Texto'], '-'), '@p', string(coalesce(items('Cada_documento')?['Fecha_Pagina'], 0)), ' · textos_mm=', string(body('Analizar_respuesta')?['textos_mm']), ' · firmas_mm=', string(body('Analizar_respuesta')?['firmas_mm']), ' · sha256=', body('Analizar_respuesta')?['sha256'], ' · verif=', body('Analizar_respuesta')?['codigo_verificacion'], ' · ', string(body('Analizar_respuesta')?['duracion_ms']), ' ms', ' · visor=', if(equals(actions('Visor_doc_firmado')?['status'],'Succeeded'), 'ok', 'no disponible'))",
                               "item/Fecha": "@utcNow()"
                             },
                             "authentication": "@parameters('$authentication')"

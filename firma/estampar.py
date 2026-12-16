@@ -51,6 +51,16 @@ class TextoParams:
 
 
 @dataclass(frozen=True)
+class FirmaParams:
+    """Una firma más (la misma imagen) en el punto marcado de una página. Desde 0.7.0."""
+    pagina: int = 0                          # 0 = última
+    x_pct: float = 50.0                      # centro de la firma, % del ancho desde la izquierda
+    y_pct: float = 50.0                      # centro de la firma, % del alto desde ARRIBA
+    lienzo: Optional[tuple[float, float]] = None
+    ancho_mm: float = 50.0
+
+
+@dataclass(frozen=True)
 class ParametrosEstampado:
     codigo: str
     fecha_firma: datetime
@@ -71,6 +81,7 @@ class ParametrosEstampado:
     sello_codigo: bool = True
     plantilla_sello: str = TEXTO_SELLO_POR_DEFECTO
     textos: tuple[TextoParams, ...] = ()     # textos sueltos (fecha, etc.) en el punto marcado; por defecto ninguno
+    firmas: tuple[FirmaParams, ...] = ()     # varias firmas (una por página marcada); si hay, mandan sobre pagina/x_*/ancla
 
 
 @dataclass(frozen=True)
@@ -79,10 +90,11 @@ class ResultadoEstampado:
     sha256: str
     codigo_verificacion: str
     paginas: int
-    pagina_firmada: int                  # base 1
+    pagina_firmada: int                  # base 1 (la primera firma, si hay varias)
     ancla_encontrada: Optional[bool]     # None si no se pidió ancla
-    rect_firma: tuple[float, float, float, float]   # en puntos, "como se ve"; para pruebas y diagnóstico
+    rect_firma: tuple[float, float, float, float]   # en puntos, "como se ve" (la primera firma); para pruebas y diagnóstico
     textos_mm: tuple[dict, ...] = ()                 # uno por texto estampado: pagina, x, y, ancho, alto (mm)
+    firmas_mm: tuple[dict, ...] = ()                 # una por firma de `firmas`: pagina, x, y, ancho, alto (mm); vacía con posicion
 
 
 def codigo_verificacion(pdf_original: bytes, codigo: str, fecha_firma: datetime) -> str:
@@ -354,8 +366,33 @@ def _insertar_texto(doc: pymupdf.Document, t: TextoParams) -> dict:
     }
 
 
+def _insertar_firma(doc: pymupdf.Document, imagen: bytes, f: FirmaParams, img_w: int, img_h: int) -> tuple[int, pymupdf.Rect]:
+    """Una firma más en el punto marcado de su página (misma geometría que el clic). Devuelve (índice de página, rect)."""
+    idx = _indice_pagina(doc, f.pagina)
+    page = doc[idx]
+    rect_pagina = page.rect
+    ancho_pt = f.ancho_mm * PT_POR_MM
+    alto_pt = ancho_pt * img_h / img_w
+    x_pct, y_pct = f.x_pct, f.y_pct
+    if f.lienzo:
+        x_pct, y_pct = pct_lienzo_a_pagina(x_pct, y_pct, rect_pagina.width, rect_pagina.height, f.lienzo)
+    cx = rect_pagina.x0 + rect_pagina.width * x_pct / 100.0
+    cy = rect_pagina.y0 + rect_pagina.height * y_pct / 100.0
+    rect = _ajustar_dentro(pymupdf.Rect(cx - ancho_pt / 2, cy - alto_pt / 2, cx + ancho_pt / 2, cy + alto_pt / 2), rect_pagina)
+    page.insert_image(rect, stream=imagen, keep_proportion=True, overlay=True)
+    return idx, rect
+
+
+def _rect_a_mm(idx: int, rect: pymupdf.Rect) -> dict:
+    return {
+        "pagina": idx + 1,
+        "x": round(rect.x0 / PT_POR_MM, 1), "y": round(rect.y0 / PT_POR_MM, 1),
+        "ancho": round(rect.width / PT_POR_MM, 1), "alto": round(rect.height / PT_POR_MM, 1),
+    }
+
+
 def estampar(pdf: bytes, imagen: bytes, p: ParametrosEstampado) -> ResultadoEstampado:
-    """Estampa la firma y el sello. Función pura: no toca disco ni red."""
+    """Estampa la firma (o varias) y el sello. Función pura: no toca disco ni red."""
     verif = codigo_verificacion(pdf, p.codigo, p.fecha_firma)
     img_w, img_h = _tamano_imagen(imagen)
     ancho_pt = p.ancho_mm * PT_POR_MM
@@ -363,13 +400,23 @@ def estampar(pdf: bytes, imagen: bytes, p: ParametrosEstampado) -> ResultadoEsta
 
     doc = _abrir(pdf)
     try:
-        idx = _indice_pagina(doc, p.pagina)
-        page = doc[idx]
-        rect, ancla_encontrada, rect_ancla = _rect_firma(page, p, ancho_pt, alto_pt)
+        firmas_mm: tuple[dict, ...] = ()
+        if p.firmas:
+            # Varias firmas (0.7.0): la misma imagen en cada página marcada. El sello, si se pide, va junto a la primera.
+            # Sin ancla ni posición fija: cada una lleva su clic.
+            colocadas = [_insertar_firma(doc, imagen, f, img_w, img_h) for f in p.firmas]
+            idx, rect = colocadas[0]
+            page = doc[idx]
+            ancla_encontrada, rect_ancla = None, None
+            firmas_mm = tuple(_rect_a_mm(i, r) for i, r in colocadas)
+        else:
+            idx = _indice_pagina(doc, p.pagina)
+            page = doc[idx]
+            rect, ancla_encontrada, rect_ancla = _rect_firma(page, p, ancho_pt, alto_pt)
 
-        # insert_image dibuja la imagen en el flujo de contenido de la página (como un XObject),
-        # no como anotación: queda "plana", igual que si viniera impresa en el documento.
-        page.insert_image(rect, stream=imagen, keep_proportion=True, overlay=True)
+            # insert_image dibuja la imagen en el flujo de contenido de la página (como un XObject),
+            # no como anotación: queda "plana", igual que si viniera impresa en el documento.
+            page.insert_image(rect, stream=imagen, keep_proportion=True, overlay=True)
         if p.sello_texto:
             _insertar_sello(page, rect, _texto_sello(p, verif), rect_ancla)
         # Textos sueltos (la fecha que el gerente ubicó con un clic), después de la firma y del sello.
@@ -389,6 +436,7 @@ def estampar(pdf: bytes, imagen: bytes, p: ParametrosEstampado) -> ResultadoEsta
             ancla_encontrada=ancla_encontrada,
             rect_firma=(rect.x0, rect.y0, rect.x1, rect.y1),
             textos_mm=textos_mm,
+            firmas_mm=firmas_mm,
         )
     finally:
         doc.close()

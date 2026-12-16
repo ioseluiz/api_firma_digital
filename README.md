@@ -158,7 +158,8 @@ Petición completa:
 | `posicion.ancla_texto` | Si se indica y aparece en la página, la firma se apoya sobre la **última** aparición. |
 | `posicion.ancla_alineacion` | `centro` (por defecto): centrada sobre el rótulo, para bloques «línea y debajo el cargo». `izquierda`: alineada al borde izquierdo del rótulo, para «Firma: ______». |
 | `posicion.si_no_hay_ancla` | `posicion_fija` (por defecto: usa `x_mm`/`y_mm` y responde `ancla_encontrada: false`) o `error` (responde 422). |
-| `textos[]` | **Desde 0.6.0.** Hasta 5 textos cortos estampados en el punto que marcó el gerente (hoy la app manda uno: la fecha, `dd/mm/yyyy`). Cada uno: `texto` (1–120), `pagina` (`0` = última), `x_pct`/`y_pct` (**centro** del texto, % desde la izquierda / desde arriba), `lienzo` (como `posicion.lienzo`), `tamano_pt` (6–24, por defecto 10). Helvetica negra, centrado en el punto, ajustado dentro de la página. Vacío = nada. La respuesta trae `textos_mm` (página, x, y, ancho, alto en mm, uno por texto). |
+| `firmas[]` | **Desde 0.7.0.** Varias firmas con la **misma imagen**, una por página marcada (hasta 100). Cada una: `pagina` (`0` = última), `x_pct`/`y_pct` (**centro**, obligatorios), `lienzo`, `ancho_mm` (por defecto 50). Si trae elementos, **mandan sobre `posicion`** (no hay ancla ni posición fija: cada firma lleva su clic); el sello, si se pide, va junto a la primera. Vacío = una firma según `posicion`, como antes. La respuesta trae `firmas_mm` (una por firma: página, x, y, ancho, alto en mm) y `firma_mm`/`pagina_firmada` describen la primera. |
+| `textos[]` | **Desde 0.6.0.** Hasta 100 textos cortos (5 hasta 0.6.x) estampados en el punto que marcó el gerente (la app manda la fecha, `dd/mm/yyyy`, una por página marcada). Cada uno: `texto` (1–120), `pagina` (`0` = última), `x_pct`/`y_pct` (**centro** del texto, % desde la izquierda / desde arriba), `lienzo` (como `posicion.lienzo`), `tamano_pt` (6–24, por defecto 10). Helvetica negra, centrado en el punto, ajustado dentro de la página. Vacío = nada. La respuesta trae `textos_mm` (página, x, y, ancho, alto en mm, uno por texto). |
 | `sello.texto` | **Por defecto `false`: solo la imagen.** Con `true` imprime bajo la firma «Firmado electrónicamente por {nombre}, {cargo} · {fecha} · {codigo} · Verif. {verif}», buscando una franja sin texto. `sello.codigo_verificacion` controla si va el código. |
 
 Si la firma se saliera de la página, se desplaza hacia adentro con 5 mm de margen (no se encoge).
@@ -179,6 +180,8 @@ Respuesta `200`:
   "paginas": 5,
   "pagina_firmada": 5,
   "firma_mm": { "x": 120.0, "y": 221.4, "ancho": 50.0, "alto": 18.0 },
+  "firmas_mm": [],
+  "textos_mm": [],
   "ancla_encontrada": true,
   "firmante": "Ing. Juan Pérez",
   "fecha_firma": "2026-11-18T14:05:12",
@@ -265,7 +268,8 @@ Responde `503` si la imagen por defecto no es accesible. Es lo que vigila el mon
 
 1. Rechaza lo que no se puede firmar bien: no-PDF, cifrado, XFA, sin páginas.
 2. Calcula el código de verificación sobre el original.
-3. Elige la página (`0` = última) y el rectángulo (ancla o posición fija), ajustado dentro de la página.
+3. Elige la página (`0` = última) y el rectángulo (ancla o posición fija), ajustado dentro de la página. Si la petición
+   trae `firmas[]`, en vez de eso coloca la misma imagen centrada en cada punto marcado, página por página (0.7.0).
 4. Inserta el PNG (fondo transparente) en el contenido de la página. Solo si `sello.texto` es
    `true`, escribe debajo el sello en Helvetica 6.5 pt gris:
    `Firmado electrónicamente por {nombre}{cargo} · {fecha} · {codigo} · Verif. {verif}`

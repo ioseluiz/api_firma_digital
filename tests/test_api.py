@@ -289,3 +289,28 @@ def test_firmar_sin_ninguna_imagen(app_local, pdf_1_pagina):
     c["firmante"] = {"nombre": "x"}
     resp = app_local.firmar.build().get_user_function()(peticion(c))
     assert resp.status_code == 400
+
+
+def test_firmar_con_firmas_devuelve_firmas_mm(app_local, pdf_con_ancla):
+    firmas = [{"pagina": 1, "x_pct": 50, "y_pct": 90, "lienzo": "880x600"}, {"pagina": 3, "x_pct": 50, "y_pct": 90, "ancho_mm": 30}]
+    req = peticion(cuerpo_valido(pdf_con_ancla, firmas=firmas, textos=[{"texto": "16/12/2026", "pagina": 1, "x_pct": 50, "y_pct": 95}]),
+                   headers={"Content-Type": "application/json"})
+    resp = app_local.firmar.build().get_user_function()(req)
+    assert resp.status_code == 200, resp.get_body()
+    datos = json.loads(resp.get_body())
+    assert [m["pagina"] for m in datos["firmas_mm"]] == [1, 3] and datos["pagina_firmada"] == 1
+    assert datos["firma_mm"]["ancho"] == 50.0 and datos["firmas_mm"][1]["ancho"] == 30.0
+    doc = pymupdf.open(stream=base64.b64decode(datos["pdf_firmado_base64"]), filetype="pdf")
+    assert [len(doc[i].get_images()) for i in range(3)] == [1, 0, 1]
+    assert "16/12/2026" in doc[0].get_text()
+
+
+def test_firmar_sin_firmas_responde_lista_vacia(app_local, pdf_1_pagina):
+    resp = app_local.firmar.build().get_user_function()(peticion(cuerpo_valido(pdf_1_pagina), headers={"Content-Type": "application/json"}))
+    assert resp.status_code == 200 and json.loads(resp.get_body())["firmas_mm"] == []
+
+
+def test_firmar_mas_de_100_firmas_responde_400(app_local, pdf_1_pagina):
+    firmas = [{"pagina": 1, "x_pct": 50, "y_pct": 50}] * 101
+    resp = app_local.firmar.build().get_user_function()(peticion(cuerpo_valido(pdf_1_pagina, firmas=firmas), headers={"Content-Type": "application/json"}))
+    assert resp.status_code == 400

@@ -19,6 +19,10 @@
       '<Field Type="Number" DisplayName="Fecha Y (% desde arriba)" Name="Fecha_Y_pct" StaticName="Fecha_Y_pct" />',
       '<Field Type="Text" DisplayName="Lienzo de la fecha" Name="Fecha_Lienzo" StaticName="Fecha_Lienzo" MaxLength="20" />',
       '<Field Type="Number" DisplayName="Tamaño de la fecha (pt)" Name="Fecha_Tamano_pt" StaticName="Fecha_Tamano_pt" Decimals="0" />',
+      // 2026-12-16: varias firmas y fechas por documento (una por página). JSON con la forma exacta del API 0.7.0
+      // (firmas[] / textos[]); las columnas escalares de arriba conservan la primera marca por compatibilidad.
+      '<Field Type="Note" DisplayName="Firmas (JSON)" Name="Firmas_JSON" StaticName="Firmas_JSON" NumLines="6" RichText="FALSE" />',
+      '<Field Type="Note" DisplayName="Fechas (JSON)" Name="Fechas_JSON" StaticName="Fechas_JSON" NumLines="6" RichText="FALSE" />',
     ],
   };
   const N = { Accept: 'application/json;odata=nometadata' };
