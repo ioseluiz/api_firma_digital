@@ -441,7 +441,9 @@ def firmar(req: func.HttpRequest) -> func.HttpResponse:
         if len(pdf) > maximo:
             raise PdfDemasiadoGrande(f"El PDF supera el máximo de {maximo // (1024 * 1024)} MB.")
 
-        if peticion.firmante.imagen_base64:
+        if not peticion.firmar:
+            imagen = b""      # documento sin firma (0.8.0): solo textos y marcas; no se busca la imagen
+        elif peticion.firmante.imagen_base64:
             # La imagen que el gerente gestiona en la app (adjunto de su fila en FIRMA_Roles) manda sobre el origen fijo.
             imagen = _decodificar_imagen(peticion.firmante.imagen_base64)
         else:
@@ -450,6 +452,7 @@ def firmar(req: func.HttpRequest) -> func.HttpResponse:
         params = ParametrosEstampado(
             codigo=peticion.codigo,
             fecha_firma=peticion.fecha(),
+            firmar=peticion.firmar,
             firmante_nombre=peticion.firmante.nombre,
             firmante_cargo=peticion.firmante.cargo,
             pagina=peticion.posicion.pagina,
@@ -467,7 +470,7 @@ def firmar(req: func.HttpRequest) -> func.HttpResponse:
             plantilla_sello=os.getenv("FIRMA_TEXTO_SELLO", TEXTO_SELLO_POR_DEFECTO),
             textos=tuple(
                 TextoParams(texto=t.texto, pagina=t.pagina, x_pct=t.x_pct, y_pct=t.y_pct,
-                            lienzo=lienzo_a_tupla(t.lienzo), tamano_pt=t.tamano_pt)
+                            lienzo=lienzo_a_tupla(t.lienzo), tamano_pt=t.tamano_pt, simbolo=t.simbolo)
                 for t in peticion.textos
             ),
             firmas=tuple(
@@ -486,7 +489,7 @@ def firmar(req: func.HttpRequest) -> func.HttpResponse:
             paginas=resultado.paginas,
             pagina_firmada=resultado.pagina_firmada,
             ancla_encontrada=resultado.ancla_encontrada,
-            firma_mm={
+            firma_mm=None if not peticion.firmar else {
                 "x": round(resultado.rect_firma[0] / PT_POR_MM, 1),
                 "y": round(resultado.rect_firma[1] / PT_POR_MM, 1),
                 "ancho": round((resultado.rect_firma[2] - resultado.rect_firma[0]) / PT_POR_MM, 1),

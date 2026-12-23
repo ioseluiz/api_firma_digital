@@ -100,8 +100,19 @@ def construir() -> dict:
             # Desde 2026-12-16 (API 0.7.0): la app guarda en la fila hija la lista de marcas por página en Firmas_JSON /
             # Fechas_JSON con la forma exacta del API. Si vienen, mandan; si no (filas antiguas), posicion/Textos_doc.
             "firmas": f"@if(empty({DOC}?['Firmas_JSON']), json('[]'), json({DOC}?['Firmas_JSON']))",
+            # Desde 2026-12-23 (API 0.8.0): formularios en los que el gerente solo marca casillas y escribe su
+            # nombre. Sin_Firma = Sí → el API no estampa la imagen ni el sello, solo los textos. Por omisión firma.
+            "firmar": f"@not(equals(coalesce({DOC}?['Sin_Firma'], false), true))",
             "sello": {"texto": "@equals(toUpper(coalesce(first(body('Param_Sello'))?['Valor'],'NO')),'SI')", "codigo_verificacion": True},
-            "textos": f"@if(empty({DOC}?['Fechas_JSON']), outputs('Textos_doc'), json({DOC}?['Fechas_JSON']))",
+            # Desde 2026-12-23 (API 0.8.0) la app mezcla fecha + nombre + marcas ✓/X en UNA sola columna,
+            # Textos_JSON, ya con la forma del API (incluidos `simbolo` y `tipo`). Se manda tal cual: combinar
+            # varias listas aquí solo se podría con union(), que elimina duplicados en silencio.
+            # Cascada: Textos_JSON (app nueva) → Fechas_JSON (app de 2026-12-16) → Textos_doc (columnas escalares).
+            "textos": (
+                f"@if(empty({DOC}?['Textos_JSON']), "
+                f"if(empty({DOC}?['Fechas_JSON']), outputs('Textos_doc'), json({DOC}?['Fechas_JSON'])), "
+                f"json({DOC}?['Textos_JSON']))"
+            ),
         }, ok("Textos_doc"),
             retry={"type": "exponential", "count": 4, "interval": "PT20S", "minimumInterval": "PT20S", "maximumInterval": "PT5M"},
             timeout="PT2M"),
@@ -149,6 +160,8 @@ def construir() -> dict:
             "' · firma_mm=', string(body('Analizar_respuesta')?['firma_mm']), "
             f"' · clic=', string({DOC}?['Firma_X_pct']), '/', string({DOC}?['Firma_Y_pct']), "
     f"' · fecha=', coalesce({DOC}?['Fecha_Texto'], '-'), '@p', string(coalesce({DOC}?['Fecha_Pagina'], 0)), "
+    f"' · nombre=', coalesce({DOC}?['Nombre_Texto'], '-'), "
+    f"' · marcas=', string(length(json(coalesce(if(empty({DOC}?['Textos_JSON']), '[]', {DOC}?['Textos_JSON']), '[]')))), "
     "' · textos_mm=', string(body('Analizar_respuesta')?['textos_mm']), "
     "' · firmas_mm=', string(body('Analizar_respuesta')?['firmas_mm']), "
             "' · sha256=', body('Analizar_respuesta')?['sha256'], "

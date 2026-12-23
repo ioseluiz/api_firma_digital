@@ -65,11 +65,10 @@ class Firmante(BaseModel):
             return ""
         return normalizar_base64(v)
 
-    @model_validator(mode="after")
-    def _alguna_imagen(self):
-        if not self.imagen_base64 and not self.imagen_id:
-            raise ValueError("Hace falta firmante.imagen_id o firmante.imagen_base64.")
-        return self
+    def tiene_imagen(self) -> bool:
+        # Que haga falta una imagen depende de `FirmaRequest.firmar`, que este modelo no ve:
+        # la comprobación vive en FirmaRequest._imagen_si_se_firma.
+        return bool(self.imagen_base64 or self.imagen_id)
 
 
 def lienzo_a_tupla(lienzo: Optional[str]) -> Optional[tuple[float, float]]:
@@ -111,14 +110,25 @@ class FirmaPosicionada(BaseModel):
 
 
 class TextoPosicionado(BaseModel):
-    """Un texto corto (p. ej. la fecha) estampado en el punto que marcó el gerente, en cualquier página."""
+    """Un texto corto (la fecha, el nombre del firmante) o una marca de casilla (✓ / X) estampados en el
+    punto que marcó el gerente, en cualquier página. Desde 0.8.0 `simbolo` convierte la entrada en una
+    marca dibujada con ZapfDingbats en vez de un texto en Helvetica."""
 
     texto: str = Field(min_length=1, max_length=120)
     pagina: int = Field(default=0, ge=0, description="0 = última página; n = página n (base 1)")
     x_pct: float = Field(ge=0, le=100, description="Centro del texto como % del ancho (desde la izquierda)")
     y_pct: float = Field(ge=0, le=100, description="Centro del texto como % del alto (desde arriba)")
     lienzo: Optional[str] = Field(default=None, pattern=r"^[1-9]\d{0,4}x[1-9]\d{0,4}$", description="Como en posicion.lienzo: si viene, x_pct/y_pct son % de ese lienzo")
-    tamano_pt: float = Field(default=10.0, ge=6, le=24, description="Tamaño de la letra en puntos (Helvetica)")
+    tamano_pt: float = Field(default=10.0, ge=6, le=48, description="Tamaño de la letra en puntos (Helvetica), o alto del glifo si viene `simbolo`")
+    simbolo: Literal["", "gancho", "equis"] = Field(
+        default="",
+        description="Desde 0.8.0: si viene, se dibuja el glifo de ZapfDingbats (✔ o ✘) en vez de `texto`, centrado en el punto. `texto` queda solo como etiqueta legible para la bitácora",
+    )
+    tipo: str = Field(
+        default="",
+        max_length=20,
+        description="Desde 0.8.0: etiqueta de origen que pone la app (fecha | nombre | marca). El API no la usa para dibujar; viaja para diagnóstico y para que la app reconstruya sus marcas al reabrir la solicitud",
+    )
 
 
 class Sello(BaseModel):
@@ -134,15 +144,28 @@ class FirmaRequest(BaseModel):
     pdf_base64: str = Field(min_length=1)
     firmante: Firmante
     fecha_firma: str = Field(description="Hora local de Panamá en ISO 8601, p. ej. 2026-11-18T14:05:12")
+    firmar: bool = Field(
+        default=True,
+        description="Desde 0.8.0: en false NO se estampa la imagen de firma (ni el sello), solo los `textos`. Para formularios en los que el gerente marca casillas y escribe su nombre pero no firma. La respuesta trae pagina_firmada 0 y firma_mm nulo",
+    )
     posicion: Posicion = Field(default_factory=Posicion)
     firmas: list[FirmaPosicionada] = Field(default_factory=list, max_length=100, description="Desde 0.7.0: varias firmas (una por página marcada). Si trae elementos, mandan sobre posicion; vacío = una firma según posicion")
     sello: Sello = Field(default_factory=Sello)
-    textos: list[TextoPosicionado] = Field(default_factory=list, max_length=100, description="Textos a estampar en puntos marcados (p. ej. la fecha, una por página). Vacío = ninguno")
+    textos: list[TextoPosicionado] = Field(default_factory=list, max_length=100, description="Textos y marcas a estampar en puntos marcados (la fecha, el nombre, los ✓/X de un formulario). Vacío = ninguno")
 
     @field_validator("pdf_base64", mode="before")
     @classmethod
     def _normalizar_base64(cls, v):
         return normalizar_base64(v)
+
+    @model_validator(mode="after")
+    def _imagen_si_se_firma(self):
+        if self.firmar and not self.firmante.tiene_imagen():
+            raise ValueError(
+                "Hace falta firmante.imagen_id o firmante.imagen_base64 "
+                "(o firmar=false si este documento solo lleva textos y marcas)."
+            )
+        return self
 
     @field_validator("fecha_firma")
     @classmethod

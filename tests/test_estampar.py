@@ -402,3 +402,154 @@ def test_modelo_firma_posicionada_valida_campos():
     assert "firmas" in FirmaRequest.model_fields
     assert FirmaRequest.model_fields["firmas"].metadata[0].max_length == 100
     assert FirmaRequest.model_fields["textos"].metadata[0].max_length == 100
+
+
+# --- Marcas de casilla (✓ / X) estampadas por clic, 0.8.0 ---------------------------------------------
+
+
+def _centro_tinta(page: pymupdf.Page, centro_pt: tuple[float, float], lado_pt: float = 60.0) -> tuple[float, float]:
+    """Centro del rectángulo de tinta dentro de un recorte alrededor de `centro_pt`, en puntos de página.
+
+    Se rasteriza solo el recorte (no la página entera) para que la prueba corra en milisegundos.
+    """
+    cx, cy = centro_pt
+    clip = pymupdf.Rect(cx - lado_pt, cy - lado_pt, cx + lado_pt, cy + lado_pt)
+    zoom = 6
+    pix = page.get_pixmap(matrix=pymupdf.Matrix(zoom, zoom), clip=clip, colorspace=pymupdf.csGRAY)
+    datos = pix.samples
+    xs, ys = [], []
+    for fila in range(pix.height):
+        base = fila * pix.stride
+        for col in range(pix.width):
+            if datos[base + col] < 128:
+                xs.append(col)
+                ys.append(fila)
+    assert xs, "no se encontró tinta en el recorte"
+    return (clip.x0 + (min(xs) + max(xs) + 1) / 2 / zoom,
+            clip.y0 + (min(ys) + max(ys) + 1) / 2 / zoom)
+
+
+@pytest.mark.parametrize("simbolo", ["gancho", "equis"])
+@pytest.mark.parametrize("tamano_pt", [6, 12, 48])
+def test_marca_centrada_en_el_clic(pdf_1_pagina, imagen_firma, fecha, simbolo, tamano_pt):
+    """La TINTA del glifo cae sobre el punto marcado, no la caja del tipo de letra.
+
+    Es lo que permite que el ganchito encaje en una casilla de formulario. Tolerancia: 0,5 mm.
+    """
+    from firma.estampar import TextoParams
+
+    t = TextoParams(texto="marca", pagina=1, x_pct=40, y_pct=30, tamano_pt=tamano_pt, simbolo=simbolo)
+    r = estampar(pdf_1_pagina, imagen_firma, params(fecha_firma=fecha, textos=(t,)))
+    page = abrir(r.pdf)[0]
+    pedido = (page.rect.width * 0.40, page.rect.height * 0.30)
+    tx, ty = _centro_tinta(page, pedido)
+    assert abs(tx - pedido[0]) / PT_POR_MM < 0.5
+    assert abs(ty - pedido[1]) / PT_POR_MM < 0.5
+    # Y el rectángulo devuelto describe esa tinta, no una caja de línea base.
+    (m,) = r.textos_mm
+    assert abs((m["x"] + m["ancho"] / 2) * PT_POR_MM - pedido[0]) < 0.5
+    assert abs((m["y"] + m["alto"] / 2) * PT_POR_MM - pedido[1]) < 0.5
+
+
+def test_marca_crece_con_el_tamano_y_cabe_en_una_casilla(pdf_1_pagina, imagen_firma, fecha):
+    """El deslizante de la app sirve para «que encaje»: 8 pt entra en una casilla de 4 mm, 16 pt no."""
+    from firma.estampar import TextoParams
+
+    def alto_mm(pt):
+        t = TextoParams(texto="marca", pagina=1, x_pct=50, y_pct=50, tamano_pt=pt, simbolo="gancho")
+        return estampar(pdf_1_pagina, imagen_firma, params(fecha_firma=fecha, textos=(t,))).textos_mm[0]["alto"]
+
+    a8, a12, a16 = alto_mm(8), alto_mm(12), alto_mm(16)
+    assert a8 < a12 < a16
+    assert a8 < 4.0 <= a16, "8 pt cabe en una casilla de 4 mm y 16 pt la desborda"
+
+
+def test_marca_grande_en_el_borde_no_se_sale_de_la_pagina(pdf_1_pagina, imagen_firma, fecha):
+    from firma.estampar import TextoParams
+
+    t = TextoParams(texto="marca", pagina=1, x_pct=100, y_pct=100, tamano_pt=48, simbolo="equis")
+    r = estampar(pdf_1_pagina, imagen_firma, params(fecha_firma=fecha, textos=(t,)))
+    page = abrir(r.pdf)[0]
+    m = r.textos_mm[0]
+    assert m["x"] >= 0 and m["y"] >= 0
+    assert (m["x"] + m["ancho"]) * PT_POR_MM <= page.rect.width + 0.5
+    assert (m["y"] + m["alto"]) * PT_POR_MM <= page.rect.height + 0.5
+
+
+def test_fecha_nombre_y_marcas_conviven_en_una_sola_peticion(pdf_con_ancla, imagen_firma, fecha):
+    """El caso del gerente: firma + fecha + nombre en dos páginas + seis casillas mezclando ✓ y X."""
+    from firma.estampar import FirmaParams, TextoParams
+
+    textos = (
+        TextoParams(texto="01/12/2026", pagina=1, x_pct=70, y_pct=90, tamano_pt=10),
+        TextoParams(texto="Ing. Juan Pérez", pagina=1, x_pct=30, y_pct=85, tamano_pt=12),
+        TextoParams(texto="Ing. Juan Pérez", pagina=2, x_pct=30, y_pct=85, tamano_pt=12),
+    ) + tuple(
+        TextoParams(texto="X" if i % 2 else "✓", pagina=2, x_pct=20 + i * 5, y_pct=40,
+                    tamano_pt=9, simbolo="equis" if i % 2 else "gancho")
+        for i in range(6)
+    )
+    firmas = (FirmaParams(pagina=1, x_pct=50, y_pct=80), FirmaParams(pagina=3, x_pct=50, y_pct=80))
+    r = estampar(pdf_con_ancla, imagen_firma, params(fecha_firma=fecha, firmas=firmas, textos=textos))
+    assert len(r.textos_mm) == 9 and len(r.firmas_mm) == 2
+    assert [m["pagina"] for m in r.textos_mm] == [1, 1, 2] + [2] * 6
+    doc = abrir(r.pdf)
+    assert "01/12/2026" in doc[0].get_text()
+    assert doc[1].get_text().count("Ing. Juan Pérez") == 1
+    assert len(doc[0].get_images()) == 1 and len(doc[2].get_images()) == 1
+    assert len(doc[1].get_images()) == 0, "la página 2 solo lleva nombre y marcas"
+
+
+def test_sin_simbolo_el_texto_sigue_en_helvetica(pdf_1_pagina, imagen_firma, fecha):
+    """Regresión: la fecha (y cualquier texto de antes de 0.8.0) no cambia de fuente ni de caja."""
+    from firma.estampar import TextoParams
+
+    t = TextoParams(texto="01/12/2026", pagina=1, x_pct=50, y_pct=50, tamano_pt=10)
+    r = estampar(pdf_1_pagina, imagen_firma, params(fecha_firma=fecha, textos=(t,)))
+    page = abrir(r.pdf)[0]
+    assert "01/12/2026" in page.get_text()
+    assert "ZapfDingbats" not in str(page.get_fonts())
+    (m,) = r.textos_mm
+    assert abs(m["alto"] - 10 * 1.5 / PT_POR_MM) < 0.2, "la caja del texto no cambió"
+
+
+def test_modelo_texto_posicionado_acepta_simbolo_y_tipo():
+    from firma.modelos import TextoPosicionado
+
+    t = TextoPosicionado(texto="x", x_pct=10, y_pct=20)
+    assert t.simbolo == "" and t.tipo == "" and t.tamano_pt == 10.0
+    assert TextoPosicionado(texto="✓", x_pct=1, y_pct=1, simbolo="gancho", tipo="marca", tamano_pt=48).tamano_pt == 48
+    with pytest.raises(Exception):
+        TextoPosicionado(texto="x", x_pct=1, y_pct=1, simbolo="cruz")      # solo gancho | equis
+    with pytest.raises(Exception):
+        TextoPosicionado(texto="x", x_pct=1, y_pct=1, tamano_pt=49)        # tope 48 pt
+    with pytest.raises(Exception):
+        TextoPosicionado(texto="x", x_pct=1, y_pct=1, tamano_pt=5)         # mínimo 6 pt
+
+
+def test_documento_sin_firma_solo_estampa_textos_y_marcas(pdf_con_ancla, imagen_firma, fecha):
+    """Formulario en el que el gerente solo marca casillas y escribe su nombre: no debe aparecer firma."""
+    from firma.estampar import TextoParams
+
+    textos = (TextoParams(texto="Ing. Juan Pérez", pagina=1, x_pct=30, y_pct=85, tamano_pt=12),
+              TextoParams(texto="✓", pagina=1, x_pct=20, y_pct=40, tamano_pt=9, simbolo="gancho"))
+    r = estampar(pdf_con_ancla, imagen_firma, con_sello(fecha_firma=fecha, firmar=False, textos=textos))
+    doc = abrir(r.pdf)
+    assert all(len(doc[i].get_images()) == 0 for i in range(doc.page_count)), "no debe haber ninguna imagen"
+    assert "Firmado electrónicamente" not in doc[0].get_text(), "el sello va debajo de la firma: tampoco se escribe"
+    assert r.pagina_firmada == 0 and r.firmas_mm == ()
+    assert len(r.textos_mm) == 2 and "Ing. Juan Pérez" in doc[0].get_text()
+    # El código de verificación se sigue calculando: identifica el documento aunque no lleve firma.
+    assert len(r.codigo_verificacion) == 12
+
+
+def test_sin_firma_no_hace_falta_imagen(pdf_1_pagina):
+    """Un gerente que todavía no subió su firma puede marcar casillas. Con firmar=true sigue siendo obligatoria."""
+    from firma.modelos import FirmaRequest
+
+    base = dict(solicitud_id=1, codigo="FIRMA-2026-000123", pdf_base64="JVBERi0=",
+                firmante={"nombre": "Ing. Juan Pérez"}, fecha_firma="2026-12-23T10:00:00")
+    assert FirmaRequest(firmar=False, **base).firmar is False
+    with pytest.raises(Exception, match="imagen_id"):
+        FirmaRequest(**base)
+    assert pdf_1_pagina            # fixture usada solo para mantener la firma de la prueba homogénea

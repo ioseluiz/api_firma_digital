@@ -35,9 +35,23 @@ _SELLO_ALTO_PT = 2 * (_SELLO_TAMANO * 1.25) + 2   # dos líneas
 _SELLO_COLOR = (0.35, 0.35, 0.35)
 _MARGEN_PT = 5 * PT_POR_MM
 
-# Textos estampados en un punto (p. ej. la fecha): Helvetica negra, centrados en el clic.
+# Textos estampados en un punto (p. ej. la fecha, el nombre): Helvetica negra, centrados en el clic.
 _TEXTO_FONT = "helv"
 _TEXTO_COLOR = (0.0, 0.0, 0.0)
+
+# Marcas de casilla (✓ / X) desde 0.8.0. Helvetica es WinAnsi y NO tiene U+2713: se usa ZapfDingbats,
+# que es una de las 14 fuentes base de PDF (vectorial, sin incrustar nada y sin dependencias nuevas).
+_MARCA_FONT = "zadb"
+
+# Por glifo: (carácter de ZapfDingbats, x0, y0, x1, y1) del rectángulo de TINTA relativo al origen de
+# `insert_text` (esquina izquierda de la línea base), en unidades de `tamano_pt`; y negativa = por encima
+# de la línea base. Medidos rasterizando a 8x con 10, 24 y 48 pt: son invariantes de escala.
+# Hacen falta porque ZapfDingbats no expone bbox por glifo (`Font.glyph_bbox` devuelve el de la fuente)
+# y sin ellos el ganchito no queda centrado en la casilla. Comprobado por `test_marca_centrada_en_el_clic`.
+_GLIFOS: dict[str, tuple[str, float, float, float, float]] = {
+    "gancho": ("4", 0.0365, -0.7060, 0.8116, 0.0120),   # ✔ grueso
+    "equis": ("5", 0.0365, -0.6901, 0.7266, 0.0000),    # ✘
+}
 
 
 @dataclass(frozen=True)
@@ -48,6 +62,7 @@ class TextoParams:
     y_pct: float = 50.0                      # centro del texto, % del alto desde ARRIBA
     lienzo: Optional[tuple[float, float]] = None
     tamano_pt: float = 10.0
+    simbolo: str = ""                        # "" = texto normal; "gancho" | "equis" = marca de casilla
 
 
 @dataclass(frozen=True)
@@ -64,6 +79,7 @@ class FirmaParams:
 class ParametrosEstampado:
     codigo: str
     fecha_firma: datetime
+    firmar: bool = True                      # false: solo los textos y marcas; no se estampa la imagen ni el sello
     firmante_nombre: str = ""
     firmante_cargo: str = ""
     pagina: int = 0                      # 0 = última
@@ -339,9 +355,30 @@ def _insertar_sello(
         )
 
 
+def _insertar_marca(page: pymupdf.Page, t: TextoParams, cx: float, cy: float) -> pymupdf.Rect:
+    """Dibuja ✓ o X de ZapfDingbats con su TINTA centrada en (cx, cy), para que encaje en una casilla.
+
+    No se usa `insert_textbox` como en los textos: ahí la caja es la del tipo de letra (con ascendente y
+    descendente), y un glifo de dingbat queda visiblemente descolgado dentro de ella. Con las métricas de
+    `_GLIFOS` se calcula el rectángulo de tinta y, a partir de él, el origen de la línea base.
+    """
+    glifo, gx0, gy0, gx1, gy1 = _GLIFOS[t.simbolo]
+    f = t.tamano_pt
+    ancho_pt, alto_pt = (gx1 - gx0) * f, (gy1 - gy0) * f
+    rect = _ajustar_dentro(
+        pymupdf.Rect(cx - ancho_pt / 2, cy - alto_pt / 2, cx + ancho_pt / 2, cy + alto_pt / 2), page.rect
+    )
+    # Origen de `insert_text` = esquina izquierda de la línea base; la tinta empieza en (gx0, gy0) desde ahí.
+    page.insert_text(
+        pymupdf.Point(rect.x0 - gx0 * f, rect.y0 - gy0 * f), glifo,
+        fontsize=f, fontname=_MARCA_FONT, color=_TEXTO_COLOR,
+    )
+    return rect
+
+
 def _insertar_texto(doc: pymupdf.Document, t: TextoParams) -> dict:
-    """Escribe un texto corto centrado en el punto marcado (misma geometría que el clic de la firma).
-    Devuelve dónde quedó, en mm desde la esquina superior izquierda."""
+    """Escribe un texto corto —o una marca ✓/X— centrado en el punto marcado (misma geometría que el clic
+    de la firma). Devuelve dónde quedó, en mm desde la esquina superior izquierda."""
     idx = _indice_pagina(doc, t.pagina)
     page = doc[idx]
     rect_pagina = page.rect
@@ -350,6 +387,8 @@ def _insertar_texto(doc: pymupdf.Document, t: TextoParams) -> dict:
         x_pct, y_pct = pct_lienzo_a_pagina(x_pct, y_pct, rect_pagina.width, rect_pagina.height, t.lienzo)
     cx = rect_pagina.x0 + rect_pagina.width * x_pct / 100.0
     cy = rect_pagina.y0 + rect_pagina.height * y_pct / 100.0
+    if t.simbolo:
+        return _rect_a_mm(idx, _insertar_marca(page, t, cx, cy))
     ancho_pt = pymupdf.get_text_length(t.texto, fontname=_TEXTO_FONT, fontsize=t.tamano_pt) + 4
     alto_pt = t.tamano_pt * 1.5
     rect = _ajustar_dentro(pymupdf.Rect(cx - ancho_pt / 2, cy - alto_pt / 2, cx + ancho_pt / 2, cy + alto_pt / 2), rect_pagina)
@@ -394,14 +433,20 @@ def _rect_a_mm(idx: int, rect: pymupdf.Rect) -> dict:
 def estampar(pdf: bytes, imagen: bytes, p: ParametrosEstampado) -> ResultadoEstampado:
     """Estampa la firma (o varias) y el sello. Función pura: no toca disco ni red."""
     verif = codigo_verificacion(pdf, p.codigo, p.fecha_firma)
-    img_w, img_h = _tamano_imagen(imagen)
-    ancho_pt = p.ancho_mm * PT_POR_MM
-    alto_pt = ancho_pt * img_h / img_w
+    if p.firmar:
+        img_w, img_h = _tamano_imagen(imagen)
+        ancho_pt = p.ancho_mm * PT_POR_MM
+        alto_pt = ancho_pt * img_h / img_w
 
     doc = _abrir(pdf)
     try:
         firmas_mm: tuple[dict, ...] = ()
-        if p.firmas:
+        if not p.firmar:
+            # Documento sin firma (0.8.0): un formulario en el que el gerente solo marca casillas y escribe su
+            # nombre. Sin imagen no hay sello (va debajo de ella) ni página firmada: solo se estampan los textos.
+            idx, rect = -1, pymupdf.Rect(0, 0, 0, 0)
+            ancla_encontrada, rect_ancla = None, None
+        elif p.firmas:
             # Varias firmas (0.7.0): la misma imagen en cada página marcada. El sello, si se pide, va junto a la primera.
             # Sin ancla ni posición fija: cada una lleva su clic.
             colocadas = [_insertar_firma(doc, imagen, f, img_w, img_h) for f in p.firmas]
@@ -417,7 +462,7 @@ def estampar(pdf: bytes, imagen: bytes, p: ParametrosEstampado) -> ResultadoEsta
             # insert_image dibuja la imagen en el flujo de contenido de la página (como un XObject),
             # no como anotación: queda "plana", igual que si viniera impresa en el documento.
             page.insert_image(rect, stream=imagen, keep_proportion=True, overlay=True)
-        if p.sello_texto:
+        if p.firmar and p.sello_texto:
             _insertar_sello(page, rect, _texto_sello(p, verif), rect_ancla)
         # Textos sueltos (la fecha que el gerente ubicó con un clic), después de la firma y del sello.
         textos_mm = tuple(_insertar_texto(doc, t) for t in p.textos)

@@ -23,6 +23,13 @@
       // (firmas[] / textos[]); las columnas escalares de arriba conservan la primera marca por compatibilidad.
       '<Field Type="Note" DisplayName="Firmas (JSON)" Name="Firmas_JSON" StaticName="Firmas_JSON" NumLines="6" RichText="FALSE" />',
       '<Field Type="Note" DisplayName="Fechas (JSON)" Name="Fechas_JSON" StaticName="Fechas_JSON" NumLines="6" RichText="FALSE" />',
+      // 2026-12-23 (API 0.8.0): nombre escrito y marcas ✓/X ubicadas por clic. Textos_JSON lleva fecha + nombre +
+      // marcas ya con la forma del API; Fechas_JSON se conserva como respaldo. Ver scripts/columnas_nombre_marcas.js.
+      '<Field Type="Note" DisplayName="Textos (JSON)" Name="Textos_JSON" StaticName="Textos_JSON" NumLines="6" RichText="FALSE" />',
+      '<Field Type="Text" DisplayName="Nombre estampado" Name="Nombre_Texto" StaticName="Nombre_Texto" MaxLength="120" />',
+      '<Field Type="Number" DisplayName="Tamaño del nombre (pt)" Name="Nombre_Tamano_pt" StaticName="Nombre_Tamano_pt" Decimals="0" />',
+      '<Field Type="Number" DisplayName="Tamaño de la marca (pt)" Name="Marca_Tamano_pt" StaticName="Marca_Tamano_pt" Decimals="0" />',
+      '<Field Type="Boolean" DisplayName="Sin firma" Name="Sin_Firma" StaticName="Sin_Firma"><Default>0</Default></Field>',
     ],
   };
   const N = { Accept: 'application/json;odata=nometadata' };

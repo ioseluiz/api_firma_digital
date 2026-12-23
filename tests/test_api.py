@@ -314,3 +314,59 @@ def test_firmar_mas_de_100_firmas_responde_400(app_local, pdf_1_pagina):
     firmas = [{"pagina": 1, "x_pct": 50, "y_pct": 50}] * 101
     resp = app_local.firmar.build().get_user_function()(peticion(cuerpo_valido(pdf_1_pagina, firmas=firmas), headers={"Content-Type": "application/json"}))
     assert resp.status_code == 400
+
+
+def test_firmar_con_nombre_y_marcas_por_clic(app_local, pdf_con_ancla):
+    """0.8.0 de punta a punta por HTTP: nombre en dos páginas y casillas mezclando ✓ y X.
+
+    Cubre el mapeo de `simbolo` en function_app: sin él, las marcas saldrían como texto en Helvetica.
+    """
+    textos = [
+        {"texto": "01/12/2026", "pagina": 1, "x_pct": 70, "y_pct": 90, "tamano_pt": 10, "tipo": "fecha"},
+        {"texto": "Ing. Juan Pérez", "pagina": 1, "x_pct": 30, "y_pct": 85, "tamano_pt": 12, "tipo": "nombre"},
+        {"texto": "Ing. Juan Pérez", "pagina": 2, "x_pct": 30, "y_pct": 85, "tamano_pt": 12, "tipo": "nombre"},
+        {"texto": "✓", "pagina": 2, "x_pct": 20, "y_pct": 40, "tamano_pt": 9, "simbolo": "gancho", "tipo": "marca"},
+        {"texto": "X", "pagina": 2, "x_pct": 25, "y_pct": 40, "tamano_pt": 9, "simbolo": "equis", "tipo": "marca"},
+        {"texto": "✓", "pagina": 2, "x_pct": 30, "y_pct": 40, "tamano_pt": 40, "simbolo": "gancho", "tipo": "marca"},
+    ]
+    req = peticion(cuerpo_valido(pdf_con_ancla, textos=textos), headers={"Content-Type": "application/json"})
+    resp = app_local.firmar.build().get_user_function()(req)
+    assert resp.status_code == 200, resp.get_body()
+    datos = json.loads(resp.get_body())
+    assert len(datos["textos_mm"]) == 6
+    assert [m["pagina"] for m in datos["textos_mm"]] == [1, 1, 2, 2, 2, 2]
+    # El tamaño llega: la marca de 40 pt es mucho mayor que las de 9 pt.
+    assert datos["textos_mm"][5]["alto"] > 3 * datos["textos_mm"][3]["alto"]
+    doc = pymupdf.open(stream=base64.b64decode(datos["pdf_firmado_base64"]), filetype="pdf")
+    assert "Ing. Juan Pérez" in doc[1].get_text()
+    fuentes = " ".join(str(f) for f in doc[1].get_fonts())
+    assert "ZapfDingbats" in fuentes, "las marcas deben dibujarse con el dingbat, no con Helvetica"
+
+
+def test_firmar_simbolo_desconocido_responde_400(app_local, pdf_1_pagina):
+    resp = app_local.firmar.build().get_user_function()(
+        peticion(cuerpo_valido(pdf_1_pagina, textos=[{"texto": "x", "x_pct": 10, "y_pct": 10, "simbolo": "cruz"}]),
+                 headers={"Content-Type": "application/json"}))
+    assert resp.status_code == 400
+
+
+def test_firmar_con_firmar_false_devuelve_pdf_sin_firma(app_local, pdf_con_ancla):
+    c = cuerpo_valido(pdf_con_ancla, firmar=False, textos=[
+        {"texto": "Ing. Juan Pérez", "pagina": 1, "x_pct": 30, "y_pct": 85, "tamano_pt": 12, "tipo": "nombre"},
+        {"texto": "✓", "pagina": 1, "x_pct": 20, "y_pct": 40, "tamano_pt": 9, "simbolo": "gancho", "tipo": "marca"},
+    ])
+    resp = app_local.firmar.build().get_user_function()(peticion(c, headers={"Content-Type": "application/json"}))
+    assert resp.status_code == 200, resp.get_body()
+    datos = json.loads(resp.get_body())
+    assert datos["pagina_firmada"] == 0 and datos["firma_mm"] is None and datos["firmas_mm"] == []
+    assert len(datos["textos_mm"]) == 2
+    doc = pymupdf.open(stream=base64.b64decode(datos["pdf_firmado_base64"]), filetype="pdf")
+    assert all(len(doc[i].get_images()) == 0 for i in range(doc.page_count))
+    assert "Ing. Juan Pérez" in doc[0].get_text()
+
+
+def test_firmar_sin_imagen_y_sin_firmar_false_responde_400(app_local, pdf_1_pagina):
+    c = cuerpo_valido(pdf_1_pagina)
+    c["firmante"] = {"nombre": "Ing. Juan Pérez"}
+    resp = app_local.firmar.build().get_user_function()(peticion(c, headers={"Content-Type": "application/json"}))
+    assert resp.status_code == 400
