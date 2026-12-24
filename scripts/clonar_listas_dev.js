@@ -11,6 +11,11 @@
   const ENSAYO = (typeof window.ENSAYO === 'boolean') ? window.ENSAYO : true;
   const LISTAS = ['FIRMA_Solicitudes', 'FIRMA_Solicitud_Documentos', 'FIRMA_Roles', 'FIRMA_Bitacora', 'FIRMA_Parametros', 'FIRMA_Documentos'];
   const EXTRA = { // columnas que aún no existen en prod (se crean en prod al migrar)
+    FIRMA_Solicitudes: [
+      // 2026-12-24: anular una solicitud antes de la firma. La app lo escribe junto a Accion='Cancelar'
+      // y F04 lo anota en la bitácora y en el correo al gerente. Ver scripts/columnas_cancelacion.js.
+      '<Field Type="Note" DisplayName="Motivo de cancelación" Name="Motivo_Cancelacion" StaticName="Motivo_Cancelacion" NumLines="4" RichText="FALSE" />',
+    ],
     FIRMA_Solicitud_Documentos: [
       '<Field Type="Text" DisplayName="Fecha estampada" Name="Fecha_Texto" StaticName="Fecha_Texto" MaxLength="20" />',
       '<Field Type="DateTime" DisplayName="Fecha estampada (valor)" Name="Fecha_Valor" StaticName="Fecha_Valor" Format="DateOnly" />',
